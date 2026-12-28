@@ -16,3 +16,9 @@ Réparer et jouer revérifie le profil déjà actif et sauvegarde le fichier rem
 Maintenez les deux clics de stick puis poussez le stick gauche vers le haut (recharge), gauche (analyseur), droite (outil de combinaison), bas (boucliers), si ces actions sont disponibles dans le modèle local.
 
 Repair and play checks even the selected profile, backing up replaced data. Test Touch displays live SteamVR input without launching Elite. Stop before changing modes. Hold both stick clicks and move the left stick up for recharge, left for analyser, right for suit tool or down for shields where supported by the local preset.
+
+## Touch 2.1 • Quest Link + SteamVR
+
+Connectez Quest Link, démarrez SteamVR, réveillez les deux Touch puis fermez le tableau de bord. Tester les Touch affiche G/L et D/R séparément. Pressez X puis A et bougez les sticks. OK indique la connexion, les noms de boutons indiquent les signaux réellement reçus. Arrêtez le test puis cliquez sur Réparer et jouer. Les actions manquantes sont recherchées via la lecture OpenVR classique si le pilote Touch le permet. Sans les deux sticks, le jeu ne démarre pas depuis ce lanceur. Aucune modification du runtime. Si SteamVR ne déclare aucune scène, seule la fenêtre active EliteDangerous64.exe est acceptée.
+
+Connect Quest Link, start SteamVR, close the dashboard, test X and A and both sticks. Stop the test before playing. Missing actions use legacy OpenVR input where available. Both sticks are required for play. When SteamVR reports no scene, the focused EliteDangerous64.exe is checked instead. No Meta-only support or runtime change.

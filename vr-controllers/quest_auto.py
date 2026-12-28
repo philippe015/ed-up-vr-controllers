@@ -3,6 +3,7 @@ import ctypes as c
 from ctypes import wintypes as w
 import os, sys, time, threading, queue
 import quest_gamepad as q
+from quest_touch import TouchSource
 import quest_profile as profile
 
 class Mouse(c.Structure):
@@ -18,13 +19,17 @@ def send(event):
     if c.windll.user32.SendInput(1,c.byref(event),c.sizeof(Input))!=1:
         raise RuntimeError('Entrée Windows refusée / Windows input rejected')
 
-def foreground(pid):
+def foreground_pid():
+    if os.name!="nt":return 0
     user=c.windll.user32
     user.GetForegroundWindow.restype=w.HWND
     user.GetWindowThreadProcessId.argtypes=[w.HWND,c.POINTER(w.DWORD)]
     current=w.DWORD()
     user.GetWindowThreadProcessId(user.GetForegroundWindow(),c.byref(current))
-    return pid>0 and current.value==pid
+    return current.value
+
+def foreground(pid):
+    return pid>0 and foreground_pid()==pid
 
 def keyboard_state(frame):
     x,y,rx,ry,lt,rt,hx,hy=frame.axes
@@ -69,28 +74,33 @@ def session(stop,status,launch=os.startfile if os.name=='nt' else None,testing=F
     pad=source=None
     try:
         status('Connexion à SteamVR…','Connecting to SteamVR…')
-        source=q.SteamVRSource(openvr)
+        source=TouchSource(openvr)
         gate=q.SafetyGate()
-        started=False
+        started=False;seen=set()
         while not stop.is_set():
             pid=source.scene()
+            if not pid and not testing:pid=foreground_pid()
             elite=q.scene_is_elite(pid)
             reason=''
             sample=None
-            if source.dashboard():reason='Fermez le tableau de bord SteamVR / Close SteamVR dashboard'
-            elif not source.controllers():reason='Réveillez les deux manettes Quest / Wake both Quest controllers'
+            if not source.controllers():
+                seen.clear();reason=str(source.hand_status)+' • Réveillez les Touch / Wake both Touch controllers'
+            elif source.dashboard():reason='Fermez le tableau de bord SteamVR / Close SteamVR dashboard'
             elif started and not elite:reason='En attente d’Elite en VR / Waiting for Elite in SteamVR'
             elif not testing and elite and not foreground(pid):reason='Sélectionnez la fenêtre Elite / Focus the Elite window'
-            else:sample,reason=source.sample()
+            else:sample,reason=source.sample(testing=testing)
             if reason:
                 if pad is not None:pad.write(q.NEUTRAL)
                 gate.update(None,False)
-                if sample is None and not reason.startswith("Actions SteamVR"):source.deactivate()
+                if not reason.startswith(('G/L OK  •  D/R OK','Changement de source')):source.deactivate()
                 status(reason,reason)
             else:
                 if testing:
                     active=describe(sample)
-                    status('Touch détectés • Appuyez sur A, X ou bougez les sticks : '+active,'Touch detected • Press A, X or move sticks: '+active)
+                    if sample.pressed.intersection(('x','y','left_click')) or 'left_' in active:seen.add('G/L')
+                    if sample.pressed.intersection(('a','b','right_click')) or 'right_' in active:seen.add('D/R')
+                    info=str(source.diagnostic)+'\n'+active+'  •  '+', '.join(sorted(seen))
+                    status('Appuyez sur X puis A. Entrées reçues : '+info,'Press X then A. Input received: '+info)
                     stop.wait(.05)
                     continue
                 frame=gate.update(sample)
@@ -101,13 +111,13 @@ def session(stop,status,launch=os.startfile if os.name=='nt' else None,testing=F
                     status('Vérification des commandes…','Checking controls…')
                     pad=Keyboard()
                     if stop.is_set():break
-                    if not q.scene_is_elite(source.scene()):launch('steam://rungameid/359320')
+                    if not elite and not q.scene_is_elite(source.scene()):launch('steam://rungameid/359320')
                     started=True
                     gate=q.SafetyGate()
                     status('Lancement Steam. Choisissez VR si demandé.','Starting Steam. Choose VR if prompted.')
                 elif elite:
                     pad.write(frame)
-                    status('Quest 3 • Touch actifs','Quest 3 • Touch active')
+                    status('Quest 3 • '+source.diagnostic+' • '+describe(sample),'Quest 3 • '+source.diagnostic+' • '+describe(sample))
             stop.wait(q.TICK)
     finally:
         try:
@@ -118,7 +128,7 @@ def session(stop,status,launch=os.startfile if os.name=='nt' else None,testing=F
 def main():
     import tkinter as tk
     from tkinter import ttk
-    root=tk.Tk();root.title('Quest 3 Odyssey • Touch 2.0 | PHILOU')
+    root=tk.Tk();root.title('Quest 3 Odyssey • Touch 2.1 | PHILOU')
     root.geometry('780x500');root.minsize(580,400)
     box=ttk.Frame(root,padding=24);box.pack(fill='both',expand=True)
     lang=tk.StringVar(value='Français')
@@ -151,7 +161,7 @@ def main():
                 events.put(count)
             if not stop.is_set():session(stop,status,testing=testing)
         except Exception as e:
-            msg=(str(e) or type(e).__name__)[:300]
+            msg=type(e).__name__+' '+str(e)[:250]
             status('Démarrage interrompu. '+msg,'Launch stopped. '+msg)
         finally:events.put(None)
     def play(testing=False):

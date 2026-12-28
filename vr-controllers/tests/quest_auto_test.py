@@ -19,7 +19,7 @@ class TestAuto(unittest.TestCase):
             launch=Mock(side_effect=lambda uri:stop.set())
             def status(fr,en):
                 if not ready and 'Wake' in en:stop.set()
-            with patch.dict(sys.modules,openvr=Mock()),patch.object(q,'SteamVRSource',return_value=src),patch.object(a,'Keyboard') as keyboard:
+            with patch.object(a,'foreground_pid',return_value=0),patch.dict(sys.modules,openvr=Mock()),patch.object(a,'TouchSource',return_value=src),patch.object(a,'Keyboard') as keyboard:
                 a.session(stop,status,launch)
                 self.assertEqual(launch.call_count,int(ready))
                 self.assertEqual(keyboard.call_count,int(ready))
@@ -34,11 +34,54 @@ class TestAuto(unittest.TestCase):
         launch=Mock()
         def status(fr,en):
             if 'a + x' in en:stop.set()
-        with patch.dict(sys.modules,openvr=Mock()),patch.object(q,'SteamVRSource',return_value=src),patch.object(a,'Keyboard') as keyboard:
+        with patch.object(a,'foreground_pid',return_value=0),patch.dict(sys.modules,openvr=Mock()),patch.object(a,'TouchSource',return_value=src),patch.object(a,'Keyboard') as keyboard:
             a.session(stop,status,launch,testing=True)
             launch.assert_not_called();keyboard.assert_not_called()
     def test_tool_layer(self):
         for stick,code in [((0,1),4),((-1,0),5),((1,0),6),((0,-1),35)]:
             f=q.map_sample(q.Sample(left_stick=stick,pressed=frozenset(['left_click','right_click'])))
             self.assertEqual(a.keyboard_state(f),({code},0,0))
+class TestLink(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace as N
+        self.s=a.TouchSource.__new__(a.TouchSource)
+        s=self.s
+        s.vr=N(TrackedControllerRole_LeftHand=1,TrackedControllerRole_RightHand=2,k_unTrackedDeviceIndexInvalid=999,k_unMaxTrackedDeviceCount=3,TrackedDeviceClass_Controller=2,Prop_ControllerRoleHint_Int32=3007,Prop_ControllerType_String=7000,Prop_Axis0Type_Int32=3002)
+        s.system=Mock()
+        s.system.getTrackedDeviceIndexForControllerRole.side_effect=lambda role:role
+        s.system.isTrackedDeviceConnected.side_effect=lambda i:i in (1,2)
+        s.system.getTrackedDeviceClass.return_value=2
+        s.system.getInt32TrackedDeviceProperty.side_effect=lambda i,prop:i if prop==3007 else {3002:3,3003:2}.get(prop,0)
+        s.system.getStringTrackedDeviceProperty.return_value='oculus_touch'
+        s.system.getControllerState.side_effect=lambda i:(True,N(ulButtonPressed=128,rAxis=[N(x=.4,y=.2),N(x=.6,y=0)]))
+        s.cache={};s.handles={};s.error='';s.route=None;s.sets=[];s.input=Mock()
+    def test_raw(self):
+        sample,reason=self.s.sample()
+        self.assertEqual(reason,'');self.assertEqual(sample.pressed,{'a','x'})
+        self.assertEqual(sample.left_trigger,.6)
+        self.assertEqual(sample.right_stick,(.4,.2))
+    def test_roles(self):
+        self.s.system.getTrackedDeviceIndexForControllerRole.side_effect=lambda role:999
+        self.assertEqual(self.s.hands(),[1,2])
+    def test_disconnected(self):
+        self.s.system.isTrackedDeviceConnected.side_effect=lambda i:i==1
+        self.assertIsNone(self.s.sample()[0])
+        self.assertIn('D/R —',self.s.hand_status)
+    def test_partial(self):
+        self.s.handles={'left_stick':1,'right_stick':2,'x':3}
+        self.s.system.getControllerState.side_effect=None
+        self.s.system.getControllerState.return_value=(False,None)
+        self.s.input.getAnalogActionData.return_value=Mock(bActive=True,x=.3,y=.1)
+        self.s.input.getDigitalActionData.return_value=Mock(bActive=True,bState=True)
+        sample,reason=self.s.sample()
+        self.assertEqual(reason,'');self.assertEqual(sample.pressed,{'x'})
+        self.assertEqual(sample.left_grip,0);self.assertIn('left_grip',self.s.diagnostic)
+    def test_invalid_raw(self):
+        self.s.system.getControllerState.side_effect=None
+        self.s.system.getControllerState.return_value=(False,None)
+        self.assertIsNone(self.s.sample()[0])
+    def test_active_action_overrides_raw(self):
+        self.s.handles={'a':3}
+        self.s.input.getDigitalActionData.return_value=Mock(bActive=True,bState=False)
+        self.assertEqual(self.s.sample()[0].pressed,{'x'})
 if __name__=='__main__':unittest.main()
