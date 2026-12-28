@@ -1,3 +1,25 @@
+## Configuration automatique — aperçu v0.9.20
+
+Le Control Center s’ouvre désormais en mode simple. Fermez Elite Dangerous,
+lancez `python3 vr-controllers/control_center.py` (Linux) ou le raccourci Windows,
+puis cliquez sur **Configuration automatique**. Le panneau détecte SteamVR/WiVRn
+via le manifest OpenXR local, puis recherche les installations Steam et leurs
+bibliothèques, y compris les disques supplémentaires. Il vérifie la présence de
+`EliteDangerous64.exe`. En cas de plusieurs installations ou d'une installation
+non détectée, choisissez manuellement le dossier Odyssey.
+
+Le profil initial propose les touches physiques AZERTY droitières, les six outils
+Odyssey, la sélection d'outils sécurisée et désactive la visée gestuelle et les
+options expérimentales. Les liaisons sont des exemples : elles ne sont pas
+importées depuis le jeu ; vérifiez leur correspondance dans Odyssey.
+Un nouveau fichier `edup-vr-tools.ini` est créé seulement après confirmation ;
+un fichier existant est chargé sans écrasement. **Paramètres avancés** conserve
+tous les réglages et l’enregistrement avec sauvegarde. Aucun changement de
+runtime, de fichiers de liaisons du jeu, de DLL ni de paramètres Steam.
+La détection n’est pas un test de session VR ; sous Linux le Control Center
+configure uniquement le fichier, sans prouver l’intégration Proton ni le
+fonctionnement physique des contrôleurs.
+
 # v0.9.20-preview — Compatibility & Stability
 
 Target: upstream ED-UP v0.25.2 (commit 40dd89d4fff007aeb9a28cf992b980acab7fe0a2), Odyssey build 337764. The versioned CI builds baseline and integrated native Windows variants separately; the installers now use the same preview version. The game installer checks x64 PE identity before any copy and does not block recovery after a game update. This is a compatibility check, not authentication or live gameplay validation.

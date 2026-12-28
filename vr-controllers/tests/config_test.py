@@ -1,4 +1,5 @@
-import sys,tempfile,unittest,json
+import sys,tempfile,unittest,json,os
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import control_center as c
@@ -45,4 +46,52 @@ class ConfigTests(unittest.TestCase):
  def test_preserve_unknown(self):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/'edup-vr-tools.ini';p.write_text('[Other]\nFoo=bar\n');c.save(p,c.defaults());self.assertIn('Foo = bar',p.read_text())
+ def test_automatic_profile(self):
+  v=c.automatic_profile();self.assertEqual(v['MotionAim','Enabled'],0)
+  self.assertEqual(v['Movement','StrictTools'],1)
+  self.assertEqual(v['Tools','EnergyLink'],4)
+  self.assertEqual(v['Visual','Overlay'],0)
+  self.assertEqual(v['Movement','WeaponSelect'],0)
+ def test_automatic_create_and_preserve(self):
+  with tempfile.TemporaryDirectory() as d:
+   folder=Path(d);(folder/'EliteDangerous64.exe').touch()
+   p,v,existing=c.prepare_automatic(folder)
+   self.assertFalse(existing);self.assertFalse(p.exists())
+   c.save(p,v,overwrite=False);self.assertEqual(c.read(p),v)
+   p.write_text(p.read_text()+'\n[Other]\nPreserve=abc\n')
+   old=p.read_bytes()
+   p2,v2,existing=c.prepare_automatic(folder)
+   self.assertTrue(existing);self.assertEqual(p,p2);self.assertEqual(v2,v)
+   with self.assertRaises(FileExistsError):c.save(p,v,overwrite=False)
+   self.assertEqual(p.read_bytes(),old);self.assertFalse(p.with_suffix('.ini.bak').exists())
+   p.write_text('broken config')
+   with self.assertRaises(Exception):c.prepare_automatic(folder)
+   self.assertEqual(p.read_text(),'broken config')
+ def test_automatic_requires_game(self):
+  with tempfile.TemporaryDirectory() as d:
+   with self.assertRaises(ValueError):c.prepare_automatic(Path(d))
+ def test_linux_steam_detection_separate_disk(self):
+  with tempfile.TemporaryDirectory() as d:
+   base=Path(d);steam=base/'disque4/Steam';other=base/'Jeux Steam'
+   library=steam/'steamapps';library.mkdir(parents=True)
+   vr=library/'common/SteamVR/bin/linux64/vrclient.so';vr.parent.mkdir(parents=True);vr.touch()
+   config=base/'config/openxr/1';config.mkdir(parents=True)
+   manifest=config/'active_runtime.json';manifest.write_text(json.dumps({'file_format_version':'1.0.0','runtime':{'name':'SteamVR','library_path':str(vr)}}))
+   with patch.dict(os.environ,{'XDG_CONFIG_HOME':str(base/'config'),'XR_RUNTIME_JSON':''}):
+    if os.name!='nt':
+     r=c.active_runtime();self.assertEqual(r['provider'],'SteamVR');self.assertTrue(r['library_ok'])
+    else:r=c.inspect_runtime(manifest,'fixture')
+   self.assertIn(steam.resolve(),c.steam_roots(r))
+   (library/'libraryfolders.vdf').write_text('"libraryfolders" { "1" { "path" "'+str(other).replace(chr(92),chr(92)*2)+'" } }')
+   odyssey=other/'steamapps/common/Elite on disk/Products/elite-dangerous-odyssey-64'
+   odyssey.mkdir(parents=True);(odyssey/'EliteDangerous64.exe').touch()
+   (other/'steamapps/appmanifest_359320.acf').write_text('"AppState" { "installdir" "Elite on disk" }')
+   self.assertEqual(c.discover_game_folders([steam]),[odyssey.resolve()])
+   second=other/'steamapps/common/Elite Dangerous/Products/elite-dangerous-odyssey-64';second.mkdir(parents=True);(second/'EliteDangerous64.exe').touch()
+   self.assertEqual(set(c.discover_game_folders([steam])),{odyssey.resolve(),second.resolve()})
+ def test_wivrn_runtime(self):
+  with tempfile.TemporaryDirectory() as d:
+   base=Path(d);lib=base/'libopenxr_wivrn.so';lib.touch();m=base/'active_runtime.json'
+   m.write_text(json.dumps({'file_format_version':'1.0.0','runtime':{'library_path':lib.name}}))
+   r=c.inspect_runtime(m,'fixture');self.assertEqual(r['provider'],'WiVRn');self.assertTrue(r['library_ok'])
 if __name__=='__main__':unittest.main()
