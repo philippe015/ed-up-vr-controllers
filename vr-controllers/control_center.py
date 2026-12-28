@@ -255,7 +255,10 @@ def prepare_automatic(folder,layout='AZERTY',language='fr'):
 def main():
  import tkinter as tk
  from tkinter import ttk,filedialog,messagebox
- root=tk.Tk();root.geometry('800x560');root.minsize(700,520)
+ root=tk.Tk();bridge_script=Path(__file__).with_name('quest_gamepad.py')
+ bridge_available=os.name!='nt' and bridge_script.is_file()
+ simple_geometry='800x620' if bridge_available else '800x560'
+ root.geometry(simple_geometry);root.minsize(700,520)
  initial=initial_language()
  language=tk.StringVar(value='English' if initial=='en' else 'Français')
  keyboard=tk.StringVar(value=default_layout(initial))
@@ -421,6 +424,84 @@ def main():
   except Exception as e:error('Enregistrement impossible','Save failed',e)
  btn(row,'Choisir dossier…','Choose folder…',command=browse).pack(side='left',padx=(8,0))
  btn(simple,'Configuration automatique','Automatic setup',style='Auto.TButton',command=auto_setup).pack(anchor='w',pady=(4,8))
+ # The separate SteamVR/uinput bridge is opt-in and only shipped in Linux source.
+ bridge_window=None;bridge_process=None
+ def stop_bridge():
+  nonlocal bridge_process
+  import subprocess
+  child=bridge_process
+  if child is None:return
+  if child.poll() is None:
+   try:child.terminate();child.wait(timeout=2)
+   except subprocess.TimeoutExpired:child.kill();child.wait()
+   except OSError:pass
+  bridge_process=None
+ def open_bridge():
+  nonlocal bridge_window,bridge_process
+  import subprocess,sys,threading,queue
+  if bridge_window is not None and bridge_window.winfo_exists():
+   bridge_window.lift();return
+  window=tk.Toplevel(root);bridge_window=window
+  window.title(t('Quest 3 → Xbox (expérimental)','Quest 3 → Xbox (experimental)'));window.geometry('720x440')
+  frame=ttk.Frame(window,padding=14);frame.pack(fill='both',expand=True)
+  ttk.Label(frame,text=t('Profil manette Xbox virtuelle','Virtual Xbox controller profile'),font=('Segoe UI',15,'bold')).pack(anchor='w')
+  ttk.Label(frame,text=t('Les sticks, boutons A/B/X/Y, gâchettes et grips Quest deviennent les commandes d’une manette Xbox virtuelle. Maintenir les deux clics de stick pour la croix directionnelle ; A = Start, B = Back.',
+   'Quest sticks, A/B/X/Y buttons, triggers and grips map to a virtual Xbox controller. Hold both thumbstick clicks for the D-pad; A = Start, B = Back.'),wraplength=680,justify='left').pack(anchor='w',pady=8)
+  ttk.Label(frame,text=t('SteamVR requis : activer manuellement les entrées globales des overlays dans les paramètres développeur. La manette virtuelle n’émet que dans la scène VR Elite reconnue. Déconnecter la manette Xbox physique pour le premier essai.',
+   'SteamVR required: manually enable global overlay input in developer settings. The virtual gamepad outputs only in a recognized Elite VR scene. Disconnect the physical Xbox controller for the first test.'),wraplength=680,justify='left').pack(anchor='w',pady=(0,8))
+  toolbar=ttk.Frame(frame);toolbar.pack(fill='x')
+  log=tk.Text(frame,height=9,wrap='word',state='disabled');log.pack(fill='both',expand=True,pady=8)
+  lines=queue.Queue(maxsize=256)
+  def append(message):
+   log.configure(state='normal');log.insert('end',message+'\n')
+   if int(log.index('end-1c').split('.')[0])>150:log.delete('1.0','20.0')
+   log.see('end');log.configure(state='disabled')
+  def reader(child):
+   try:
+    for line in child.stdout:
+     try:lines.put_nowait(line.rstrip())
+     except queue.Full:pass
+   finally:child.stdout.close()
+  def launch(mode):
+   nonlocal bridge_process
+   if bridge_process is not None and bridge_process.poll() is None:
+    append(t('Arrêtez le pont avant de changer de mode.','Stop the bridge before switching modes.'));return
+   if mode=='--run' and not messagebox.askyesno(t('Activer la manette virtuelle','Enable virtual gamepad'),
+    t('Ce mode expérimental utilise les entrées SteamVR globales pour créer une manette virtuelle. Déconnecter la Xbox physique. Continuer ?','This experimental mode uses global SteamVR input to create a virtual gamepad. Disconnect the physical Xbox controller. Continue?'),parent=window):return
+   # Use the project-local optional venv if installed, otherwise current interpreter.
+   interpreter=bridge_script.parent.parent/'.venv-quest/bin/python'
+   if not interpreter.is_file():interpreter=Path(sys.executable)
+   try:
+    bridge_process=subprocess.Popen([str(interpreter),'-u',str(bridge_script),mode],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
+    threading.Thread(target=reader,args=(bridge_process,),daemon=True).start()
+    append(t('Démarrage…','Starting…'))
+   except OSError as e:append(str(e))
+  def stop():
+   try:stop_bridge();append(t('Pont arrêté.','Bridge stopped.'))
+   except subprocess.TimeoutExpired:
+    if bridge_process is not None:bridge_process.kill();bridge_process.wait()
+    append(t('Pont arrêté de force.','Bridge force-stopped.'))
+  ttk.Button(toolbar,text=t('Diagnostiquer','Diagnose'),command=lambda:launch('--diagnose')).pack(side='left')
+  ttk.Button(toolbar,text=t('Activer la manette','Enable gamepad'),command=lambda:launch('--run')).pack(side='left',padx=8)
+  ttk.Button(toolbar,text=t('Arrêter','Stop'),command=stop).pack(side='left')
+  def poll():
+   if not window.winfo_exists():return
+   for _ in range(60):
+    try:append(lines.get_nowait())
+    except queue.Empty:break
+   window.after(100,poll)
+  def close_window():
+   stop();window.destroy()
+  window.protocol('WM_DELETE_WINDOW',close_window);poll()
+ if bridge_available:
+  btn(simple,'Quest 3 → Xbox (expérimental)','Quest 3 → Xbox (experimental)',command=open_bridge).pack(anchor='w',pady=(0,8))
+ def close_root():
+  try:stop_bridge()
+  except Exception:
+   if bridge_process is not None and bridge_process.poll() is None:bridge_process.kill()
+  finally:root.destroy()
+ root.protocol('WM_DELETE_WINDOW',close_root)
+
  buttons=ttk.Frame(advanced);buttons.pack(fill='x')
  btn(buttons,'Vérifier','Check',command=check).pack(side='left')
  btn(buttons,'Préréglage outils','Tool preset',command=preset_tools).pack(side='left',padx=8)
@@ -432,7 +513,7 @@ def main():
   mode_button.configure(text=t('Retour au mode simple','Back to simple mode') if advanced.winfo_manager() else t('Paramètres avancés','Advanced settings'))
  def toggle_mode():
   if advanced.winfo_manager():
-   advanced.pack_forget();simple.pack(fill='both',expand=True);root.minsize(700,520);root.geometry('800x560')
+   advanced.pack_forget();simple.pack(fill='both',expand=True);root.minsize(700,520);root.geometry(simple_geometry)
   else:
    simple.pack_forget();advanced.pack(fill='both',expand=True);root.minsize(760,680);root.geometry('880x800')
   mode_caption()
