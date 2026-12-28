@@ -1,0 +1,107 @@
+{
+  "controller_type": "oculus_touch",
+  "name": "ED-UP Quest 3 / Xbox layout",
+  "description": "Original Quest-to-gamepad mapping for SteamVR Touch-compatible devices",
+  "bindings": {
+    "/actions/quest_gamepad": {
+      "sources": [
+        {
+          "path": "/user/hand/left/input/joystick",
+          "mode": "joystick",
+          "inputs": {
+            "position": {
+              "output": "/actions/quest_gamepad/in/left_stick"
+            },
+            "click": {
+              "output": "/actions/quest_gamepad/in/left_click"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/trigger",
+          "mode": "trigger",
+          "inputs": {
+            "pull": {
+              "output": "/actions/quest_gamepad/in/left_trigger"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/grip",
+          "mode": "trigger",
+          "inputs": {
+            "pull": {
+              "output": "/actions/quest_gamepad/in/left_grip"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/x",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/quest_gamepad/in/x"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/left/input/y",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/quest_gamepad/in/y"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/joystick",
+          "mode": "joystick",
+          "inputs": {
+            "position": {
+              "output": "/actions/quest_gamepad/in/right_stick"
+            },
+            "click": {
+              "output": "/actions/quest_gamepad/in/right_click"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/trigger",
+          "mode": "trigger",
+          "inputs": {
+            "pull": {
+              "output": "/actions/quest_gamepad/in/right_trigger"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/grip",
+          "mode": "trigger",
+          "inputs": {
+            "pull": {
+              "output": "/actions/quest_gamepad/in/right_grip"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/a",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/quest_gamepad/in/a"
+            }
+          }
+        },
+        {
+          "path": "/user/hand/right/input/b",
+          "mode": "button",
+          "inputs": {
+            "click": {
+              "output": "/actions/quest_gamepad/in/b"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
