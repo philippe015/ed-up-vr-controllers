@@ -1,0 +1,47 @@
+name: Quest 3 Windows portable
+on:
+  push:
+    branches: [feature/onfoot-vr-enhanced]
+    paths: ['vr-controllers/quest*', 'vr-controllers/quest-gamepad/**', '.github/workflows/quest-portable.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    env:
+      VGAMEPAD_SKIP_VIGEMBUS_INSTALL: 'true'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+      - name: Test and package portable app
+        working-directory: vr-controllers
+        shell: pwsh
+        run: |
+          python tests/quest_auto_test.py
+          if ($LASTEXITCODE) { throw 'Launcher tests failed' }
+          python tests/quest_gamepad_test.py
+          if ($LASTEXITCODE) { throw 'Mapper tests failed' }
+          python -m pip install pyinstaller==6.16.0 -r quest-gamepad/requirements-windows.txt
+          if ($LASTEXITCODE) { throw 'Dependency error' }
+          python -m PyInstaller --noconfirm --onedir --windowed --name Quest3-Elite --collect-binaries openvr --collect-binaries vgamepad --add-data "quest-gamepad/actions.json:quest-gamepad" --add-data "quest-gamepad/bindings_oculus_touch.json:quest-gamepad" quest_auto.py
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          $dir = 'dist/Quest3-Elite'
+          if (!(Get-ChildItem $dir -Recurse -Filter 'ViGEmClient.dll')) { throw 'Client missing' }
+          if (Get-ChildItem $dir -Recurse -Include '*.sys','*.msi','*ViGEmBus*.exe') { throw 'Unexpected driver installer' }
+          Copy-Item QUEST-AUTO.md $dir
+          Copy-Item LICENSE $dir
+          $p = Start-Process "$dir/Quest3-Elite.exe" -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode) { throw 'Packaged self-test failed' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Quest3-Elite-Windows-x64
+          path: vr-controllers/dist/Quest3-Elite/
+          if-no-files-found: error
+          retention-days: 30
