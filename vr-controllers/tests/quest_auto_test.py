@@ -41,6 +41,26 @@ class TestAuto(unittest.TestCase):
         for stick,code in [((0,1),4),((-1,0),5),((1,0),6),((0,-1),35)]:
             f=q.map_sample(q.Sample(left_stick=stick,pressed=frozenset(['left_click','right_click'])))
             self.assertEqual(a.keyboard_state(f),({code},0,0))
+    def test_attach_meta_scene_mismatch_and_focus_loss(self):
+        stop=threading.Event()
+        src=Mock();src.controllers.return_value=True;src.dashboard.return_value=False
+        src.scene.return_value=999;src.diagnostic='SteamVR'
+        src.sample.side_effect=[(q.Sample(),'')]*18+[(q.Sample(pressed=frozenset(['a'])),'')]
+        reports=[];launch=Mock()
+        def tick(t):
+            if len(reports)>2 or (reports and reports[-1][3]>=1):stop.set()
+        stop.wait=tick
+        with patch.object(a,'foreground_pid',return_value=123),patch.object(q,'scene_is_elite',side_effect=lambda pid:pid==123),patch.dict(sys.modules,openvr=Mock()),patch.object(a,'TouchSource',return_value=src),patch.object(a,'send') as send:
+            a.session(stop,lambda *args:None,launch,attach=True,report=reports.append)
+            launch.assert_not_called()
+            self.assertEqual(reports[-1][:5],(True,True,1,1,'a'))
+            self.assertEqual(send.call_count,2)
+    def test_no_commands_outside_game(self):
+        stop=threading.Event();src=Mock();src.controllers.return_value=True;src.dashboard.return_value=False
+        src.scene.return_value=123
+        with patch.object(a,'foreground_pid',return_value=999),patch.object(q,'scene_is_elite',side_effect=lambda pid:pid==123),patch.dict(sys.modules,openvr=Mock()),patch.object(a,'TouchSource',return_value=src),patch.object(a,'send') as send:
+            a.session(stop,lambda *args:stop.set(),attach=True)
+            send.assert_not_called();src.sample.assert_not_called()
 class TestLink(unittest.TestCase):
     def setUp(self):
         from types import SimpleNamespace as N
