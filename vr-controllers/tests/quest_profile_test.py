@@ -32,4 +32,23 @@ class TestProfile(unittest.TestCase):
         target=self.d/(p.NAME+'.4.1.binds');target.write_bytes(b'personal')
         with self.assertRaises(RuntimeError):p.install(self.d,[])
         self.assertEqual(target.read_bytes(),b'personal')
+    def test_selected_but_empty(self):
+        p.install(self.d,[])
+        target=self.d/(p.NAME+'.4.1.binds')
+        root=p.ET.parse(target).getroot()
+        for key in p.KEYS:
+            node=root.find('Humanoid'+key)
+            node.remove(node.find('Primary'))
+        target.write_bytes(p.ET.tostring(root))
+        damaged=target.read_bytes()
+        self.assertEqual(p.install(self.d,[]),18)
+        self.assertEqual(p.verify(target),18)
+        self.assertTrue(any(f.read_bytes()==damaged for f in (self.d.parent/'Quest3-Backup').glob('*.bak')))
+        p.restore(self.d);self.assertEqual(self.start.read_bytes(),self.raw)
+    def test_selected_but_missing_file(self):
+        p.install(self.d,[])
+        target=self.d/(p.NAME+'.4.1.binds')
+        target.unlink()
+        self.assertEqual(p.install(self.d,[]),18)
+        self.assertTrue(target.is_file())
 if __name__=='__main__':unittest.main()

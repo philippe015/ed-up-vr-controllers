@@ -26,4 +26,19 @@ class TestAuto(unittest.TestCase):
                 if ready:keyboard.return_value.close.assert_called_once()
                 src.close.assert_called_once()
 
+    def test_touch_diagnostic_without_output(self):
+        stop=threading.Event()
+        src=Mock();src.dashboard.return_value=False;src.controllers.return_value=True
+        src.sample.return_value=(q.Sample(pressed=frozenset(['a','x'])),'')
+        src.scene.return_value=0
+        launch=Mock()
+        def status(fr,en):
+            if 'a + x' in en:stop.set()
+        with patch.dict(sys.modules,openvr=Mock()),patch.object(q,'SteamVRSource',return_value=src),patch.object(a,'Keyboard') as keyboard:
+            a.session(stop,status,launch,testing=True)
+            launch.assert_not_called();keyboard.assert_not_called()
+    def test_tool_layer(self):
+        for stick,code in [((0,1),4),((-1,0),5),((1,0),6),((0,-1),35)]:
+            f=q.map_sample(q.Sample(left_stick=stick,pressed=frozenset(['left_click','right_click'])))
+            self.assertEqual(a.keyboard_state(f),({code},0,0))
 if __name__=='__main__':unittest.main()

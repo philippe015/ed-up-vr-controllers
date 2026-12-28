@@ -31,6 +31,8 @@ def keyboard_state(frame):
     keys={code for name,code in [('a',57),('b',46),('x',18),('y',19),('l3',42),('lb',16),('rb',20),('r3',33),('start',1)] if name in frame.buttons}
     for down,code in [(x<-10500,30),(x>10500,32),(y<-10500,17),(y>10500,31),(lt>75,257),(rt>75,256)]:
         if down:keys.add(code)
+    if hy:keys.add(4 if hy<0 else 35)
+    elif hx:keys.add(5 if hx<0 else 6)
     return keys,round(rx*15/32767),round(ry*15/32767)
 
 class Keyboard:
@@ -54,7 +56,15 @@ class Keyboard:
             try:self.change(code,False)
             except RuntimeError:pass
 
-def session(stop,status,launch=os.startfile if os.name=='nt' else None):
+def describe(sample):
+    pressed=sorted(sample.pressed)
+    for name in ('left_trigger','right_trigger','left_grip','right_grip'):
+        if getattr(sample,name)>.2:pressed.append(name)
+    for name in ('left_stick','right_stick'):
+        if max(map(abs,getattr(sample,name)))>.2:pressed.append(name)
+    return ' + '.join(pressed) or '—'
+
+def session(stop,status,launch=os.startfile if os.name=='nt' else None,testing=False):
     import openvr
     pad=source=None
     try:
@@ -70,7 +80,7 @@ def session(stop,status,launch=os.startfile if os.name=='nt' else None):
             if source.dashboard():reason='Fermez le tableau de bord SteamVR / Close SteamVR dashboard'
             elif not source.controllers():reason='Réveillez les deux manettes Quest / Wake both Quest controllers'
             elif started and not elite:reason='En attente d’Elite en VR / Waiting for Elite in SteamVR'
-            elif elite and not foreground(pid):reason='Sélectionnez la fenêtre Elite / Focus the Elite window'
+            elif not testing and elite and not foreground(pid):reason='Sélectionnez la fenêtre Elite / Focus the Elite window'
             else:sample,reason=source.sample()
             if reason:
                 if pad is not None:pad.write(q.NEUTRAL)
@@ -78,6 +88,11 @@ def session(stop,status,launch=os.startfile if os.name=='nt' else None):
                 if sample is None and not reason.startswith("Actions SteamVR"):source.deactivate()
                 status(reason,reason)
             else:
+                if testing:
+                    active=describe(sample)
+                    status('Touch détectés • Appuyez sur A, X ou bougez les sticks : '+active,'Touch detected • Press A, X or move sticks: '+active)
+                    stop.wait(.05)
+                    continue
                 frame=gate.update(sample)
                 if not gate.ready:
                     if pad is not None:pad.write(q.NEUTRAL)
@@ -103,8 +118,8 @@ def session(stop,status,launch=os.startfile if os.name=='nt' else None):
 def main():
     import tkinter as tk
     from tkinter import ttk
-    root=tk.Tk();root.title('Quest 3 • Elite Dangerous | PHILOU')
-    root.geometry('680x470');root.minsize(580,400)
+    root=tk.Tk();root.title('Quest 3 Odyssey • Touch 2.0 | PHILOU')
+    root.geometry('780x500');root.minsize(580,400)
     box=ttk.Frame(root,padding=24);box.pack(fill='both',expand=True)
     lang=tk.StringVar(value='Français')
     picker=ttk.Combobox(box,values=('Français','English'),state='readonly',textvariable=lang,width=10)
@@ -112,6 +127,7 @@ def main():
     ttk.Label(box,text='Quest 3  →  Elite Dangerous',font=('Segoe UI',20,'bold')).pack(anchor='w')
     hint=ttk.Label(box,wraplength=530,justify='left');hint.pack(anchor='w',pady=12)
     bar=ttk.Frame(box);bar.pack(fill='x',pady=15)
+    summary=ttk.Label(box,wraplength=620,justify='left');summary.pack(anchor='w',pady=8)
     out=ttk.Label(box,wraplength=535,justify='left');out.pack(anchor='w')
     events=queue.Queue();stop=threading.Event()
     state={'busy':False,'closing':False,'last':('Prêt','Ready')}
@@ -119,28 +135,32 @@ def main():
         fr=lang.get()=='Français'
         hint.configure(text=('Fermez Elite et connectez vos deux Touch à SteamVR. Le bouton installe et sélectionne Quest 3 Odyssey pour le jeu à pied puis ouvre Steam. Les autres profils sont conservés. Gardez cette fenêtre ouverte.' if fr else 'Close Elite and connect both Touch controllers in SteamVR. Install and select Quest 3 Odyssey for on-foot play, then launch Steam. Other profiles are kept. Keep this window open.'))
         undo.configure(text='Restaurer le profil' if fr else 'Restore profile')
-        start.configure(text='Configurer et jouer' if fr else 'Set up and play')
+        test.configure(text='Tester les Touch' if fr else 'Test Touch')
+        start.configure(text='Réparer et jouer' if fr else 'Repair and play')
         end.configure(text='Arrêter les commandes' if fr else 'Stop controls')
         out.configure(text=state['last'][0 if fr else 1])
-    def work():
+    def work(testing):
         previous=None
         def status(fr,en):
             nonlocal previous
             if (fr,en)!=previous:events.put((fr,en));previous=(fr,en)
         try:
-            status('Création du profil à pied…','Creating on-foot profile…')
-            profile.setup()
-            if not stop.is_set():session(stop,status)
+            if not testing:
+                status('Vérification du profil à pied…','Checking on-foot profile…')
+                count=profile.setup()
+                events.put(count)
+            if not stop.is_set():session(stop,status,testing=testing)
         except Exception as e:
             msg=(str(e) or type(e).__name__)[:300]
             status('Démarrage interrompu. '+msg,'Launch stopped. '+msg)
         finally:events.put(None)
-    def play():
+    def play(testing=False):
         if state['busy']:return
-        state['busy']=True;stop.clear()
+        state['busy']=True;stop.clear();test.configure(state='disabled');summary.configure(text='')
         start.configure(state='disabled');undo.configure(state='disabled')
-        threading.Thread(target=work).start()
+        threading.Thread(target=work,args=(testing,)).start()
     start=ttk.Button(bar,command=play);start.pack(side='left',ipady=6)
+    test=ttk.Button(bar,command=lambda:play(True));test.pack(side='left',padx=5,ipady=6)
     end=ttk.Button(bar,command=stop.set);end.pack(side='left',padx=10,ipady=6)
     def revert():
         try:
@@ -152,7 +172,11 @@ def main():
     def poll():
         while not events.empty():
             item=events.get()
+            if type(item) is int:
+                summary.configure(text=f'Quest 3 Odyssey • {item} liaisons vérifiées / bindings verified • A / B / X / Y • sticks • triggers')
+                continue
             if item is None:
+                test.configure(state='normal')
                 state['busy']=False
                 if stop.is_set():state['last']=('Commandes arrêtées','Controls stopped')
                 start.configure(state='normal');undo.configure(state='normal')

@@ -42,7 +42,7 @@ jobs:
           if ($p.ExitCode) { throw 'Packaged self-test failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Quest3-Touch-Odyssey-x64
+          name: Quest3-Touch-Odyssey-2.0-x64
           path: vr-controllers/dist/Quest3-Elite/
           if-no-files-found: error
           retention-days: 30
