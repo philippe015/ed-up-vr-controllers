@@ -94,4 +94,80 @@ class ConfigTests(unittest.TestCase):
    base=Path(d);lib=base/'libopenxr_wivrn.so';lib.touch();m=base/'active_runtime.json'
    m.write_text(json.dumps({'file_format_version':'1.0.0','runtime':{'library_path':lib.name}}))
    r=c.inspect_runtime(m,'fixture');self.assertEqual(r['provider'],'WiVRn');self.assertTrue(r['library_ok'])
+ def test_language_and_keyboard_independent(self):
+  self.assertEqual(set(c.ACTION_EN),{k for _,k,_,_ in c.ACTIONS})
+  self.assertEqual(set(c.OPTION_EN),{(s,k) for s,k,_,_,_,_ in c.OPTIONS})
+  for lang in ('fr','en'):
+   self.assertEqual(c.label(0x11,lang,'QWERTY'),'W [0x11]')
+   self.assertEqual(c.label(0x1e,lang,'QWERTY'),'A [0x1E]')
+   self.assertEqual(c.label(0x11,lang,'AZERTY'),'Z [0x11]')
+   self.assertEqual(c.label(0x1e,lang,'AZERTY'),'Q [0x1E]')
+  self.assertEqual(c.label(0x39,'en','AZERTY'),'Space [0x39]')
+  self.assertEqual(c.label(0x39,'fr','QWERTY'),'Espace [0x39]')
+  self.assertEqual(c.label(0x27,'fr','AZERTY'),'M [0x27]')
+  self.assertEqual(c.label(0x32,'en','QWERTY'),'M [0x32]')
+  self.assertEqual(c.label(0x32,'fr','AZERTY'),', [0x32]')
+  for locale_name,lang in [('fr_FR','fr'),('en_GB','en'),('en_US','en'),(None,'en')]:
+   with patch.object(c.locale,'getlocale',return_value=(locale_name,None)):
+    self.assertEqual(c.initial_language(),lang)
+ def test_automatic_layouts_and_old_profile_preserved(self):
+  with tempfile.TemporaryDirectory() as d:
+   folder=Path(d);(folder/'EliteDangerous64.exe').touch()
+   p,azerty,exists=c.prepare_automatic(folder,'AZERTY','en')
+   p,qwerty,exists=c.prepare_automatic(folder,'QWERTY','fr')
+   self.assertEqual(azerty['Tools','ToolMode'],0x27)
+   self.assertEqual(qwerty['Tools','ToolMode'],0x32)
+   self.assertEqual({k:v for k,v in azerty.items() if k!=('Tools','ToolMode')},
+                    {k:v for k,v in qwerty.items() if k!=('Tools','ToolMode')})
+   c.save(p,qwerty,overwrite=False,language='en');original=p.read_bytes()
+   _,loaded,exists=c.prepare_automatic(folder,'AZERTY','fr')
+   self.assertTrue(exists);self.assertEqual(loaded,qwerty);self.assertEqual(original,p.read_bytes())
+ def test_english_validation(self):
+  v=c.defaults();v['Bindings','Jump']=0x44
+  with self.assertRaisesRegex(ValueError,'Jump: invalid code or reserved F10'):c.validate(v,'en')
+  v=c.defaults();v['Bindings','Jump']=v['Bindings','Forward']
+  with self.assertRaisesRegex(ValueError,'Duplicate assignment'):c.validate(v,'en')
+ def test_live_language_switch_when_display_available(self):
+  try:
+   import tkinter as tk
+   from tkinter import ttk
+  except ImportError:
+   if os.environ.get('EDUP_REQUIRE_GUI_TEST')=='1':raise
+   self.skipTest('Tk unavailable')
+  try:probe=tk.Tk();probe.destroy()
+  except tk.TclError:
+   if os.environ.get('EDUP_REQUIRE_GUI_TEST')=='1':raise
+   self.skipTest('Tk display unavailable')
+  def widgets(parent):
+   for child in parent.winfo_children():
+    yield child
+    yield from widgets(child)
+  with tempfile.TemporaryDirectory() as d:
+   folder=Path(d);(folder/'EliteDangerous64.exe').touch()
+   ini=folder/'edup-vr-tools.ini';v=c.automatic_profile('AZERTY');c.save(ini,v)
+   original=ini.read_bytes()
+   def exercise(root,*args,**kwargs):
+    try:
+     root.update()
+     items=list(widgets(root))
+     language=next(w for w in items if isinstance(w,ttk.Combobox) and tuple(w['values'])==tuple(c.LANGUAGES))
+     keyboard=next(w for w in items if isinstance(w,ttk.Combobox) and tuple(w['values'])==c.LAYOUTS)
+     self.assertEqual(language.get(),'Français')
+     forward=next(w for w in items if isinstance(w,ttk.Combobox) and w.get()=='Z [0x11]')
+     # Unsaved action edits survive translation and keyboard changes.
+     forward.set('B [0x30]')
+     language.set('English');language.event_generate('<<ComboboxSelected>>');root.update()
+     self.assertEqual(keyboard.get(),'QWERTY')
+     self.assertEqual(forward.get(),'B [0x30]')
+     self.assertIn('Automatic setup',root.title())
+     self.assertTrue(any(isinstance(w,ttk.Button) and w.cget('text')=='Automatic setup' for w in items))
+     keyboard.set('AZERTY');keyboard.event_generate('<<ComboboxSelected>>');root.update()
+     self.assertEqual(language.get(),'English')
+     self.assertEqual(forward.get(),'B [0x30]')
+     language.set('Français');language.event_generate('<<ComboboxSelected>>');root.update()
+     self.assertEqual(keyboard.get(),'AZERTY')
+     self.assertEqual(ini.read_bytes(),original)
+    finally:root.destroy()
+   with patch.object(tk.Tk,'mainloop',exercise),patch.object(c,'initial_language',return_value='fr'),patch.object(c,'active_runtime',return_value=c.inspect_runtime(None,'test')),patch.object(c,'discover_game_folders',return_value=[folder]):
+    c.main()
 if __name__=='__main__':unittest.main()

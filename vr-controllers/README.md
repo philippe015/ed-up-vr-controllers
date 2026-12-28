@@ -1,3 +1,21 @@
+## Français / English — Control Center
+
+**EN:** Choose **English** in **Language / Langue**. The entire Control Center,
+including Automatic setup, advanced settings, help, diagnostics and confirmation
+dialogs, is available in English. The initial language follows the system locale.
+English defaults to QWERTY (WASD); French defaults to AZERTY (ZQSD). Use the
+separate Keyboard selector to choose either layout with either language. Switching
+language or keyboard relabels physical scan codes without changing current values
+or writing to disk. Automatic setup uses the selected layout for new profiles;
+existing INIs are preserved. For tool mode, physical M is 0x27 on French AZERTY
+and 0x32 on QWERTY. These remain example bindings, not imported game bindings.
+
+**FR :** Sélectionnez **Français** ou **English** dans **Language / Langue**.
+Le clavier est indépendant de la langue. Les touches ZQSD (AZERTY) et WASD
+(QWERTY) correspondent aux mêmes codes physiques ; la touche M dépend de la
+disposition. Les anciens fichiers et les modifications non enregistrées sont
+conservés lors d'un changement de langue ou de clavier.
+
 ## Configuration automatique — aperçu v0.9.20
 
 Le Control Center s’ouvre désormais en mode simple. Fermez Elite Dangerous,
@@ -8,7 +26,7 @@ bibliothèques, y compris les disques supplémentaires. Il vérifie la présence
 `EliteDangerous64.exe`. En cas de plusieurs installations ou d'une installation
 non détectée, choisissez manuellement le dossier Odyssey.
 
-Le profil initial propose les touches physiques AZERTY droitières, les six outils
+Le profil initial propose les touches physiques AZERTY ou QWERTY droitières, les six outils
 Odyssey, la sélection d'outils sécurisée et désactive la visée gestuelle et les
 options expérimentales. Les liaisons sont des exemples : elles ne sont pas
 importées depuis le jeu ; vérifiez leur correspondance dans Odyssey.
@@ -208,7 +226,7 @@ Maintenir le grip gauche, relâcher les autres commandes, puis appuyer sur un se
 | A droit | Select Suit Specific Tool | 5 (0x06) |
 | B droit | Holster / ranger l'équipement | H (0x23) |
 | Appui stick gauche | Lampe | T (0x14) |
-| Appui stick droit | Changer le mode de l'outil | M (0x32) |
+| Appui stick droit | Changer le mode de l'outil | M (0x27 AZERTY / 0x32 QWERTY) |
 
 Copier `vr-controllers/edup-vr-tools.ini` à côté de `EliteDangerous64.exe` après avoir attribué les mêmes touches dans les commandes à pied. Les valeurs sont des codes physiques hexadécimaux Windows et **non des réglages officiels garantis**. Sur AZERTY, utiliser les touches de la rangée numérique. Mettre 0 pour désactiver une action. Sans INI, les six nouvelles liaisons sont désactivées (le grip garde néanmoins sa fonction de changement de couche). Les doublons avec les touches du profil de base et les valeurs invalides désactivent le pont à l'initialisation. Une erreur d'initialisation est signalée par OutputDebugStringW. Redémarrer le jeu après modification.
 

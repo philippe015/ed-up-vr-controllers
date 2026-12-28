@@ -1,6 +1,7 @@
 """ED-UP VR Control Center — local configuration only, no game input."""
 import configparser
 import json
+import locale
 import os
 import re
 from pathlib import Path
@@ -15,35 +16,75 @@ ACTIONS = [
  ('Tools','EnergyLink','Transfert d’énergie',0),('Tools','ProfileAnalyser','Analyseur de profil',0),('Tools','SuitTool','Outil de combinaison',0),('Tools','Holster','Ranger équipement',0),('Tools','Flashlight','Lampe',0),('Tools','ToolMode','Mode de l’outil',0),
  ('Weapons','SelectPrimaryWeapon','Sortir arme principale',0),('Weapons','SelectSecondaryWeapon','Sortir arme secondaire',0)]
 OPTIONS = [('MotionAim','Enabled','Visée par mouvement',1,0,1),('MotionAim','TwoHandEnabled','Visée à deux mains (expérimentale)',0,0,1),('Movement','LeftHanded','Profil gaucher (inverse les manettes)',0,0,1),('MotionAim','PixelsPerDegree','Sensibilité main (px/degré)',10,1,30),('MotionAim','InvertY','Inverser axe vertical',0,0,1),('Movement','SnapMode','Rotation : 0 fluide, 1/2/3 = 15/30/45° indicatifs',0,0,3),('Movement','SnapPixelsPerDegree','Calibration rotation (px/degré)',10,1,30),('Movement','ExtraLookDeadzonePercent','Zone morte supplémentaire visée (%)',0,0,40),('Movement','LookPixelsPerSecond','Sensibilité stick (px/s)',900,0,3000),('Movement','ToolLayer','Couche outils (grip non dominant)',1,0,1),('Movement','EquipmentGestures','Gestes équipements (grip soutien puis grip dominant)',0,0,1),('Movement','EquipmentScalePercent','Échelle zones corporelles (%)',100,70,130),('Movement','WristMenu','Menu radial au poignet de soutien (option)',0,0,1),('Movement','RadialMenu','Menu radial (grip soutien + stick dominant + A)',0,0,1),('Movement','WeaponSelect','Sélection armes : grip soutien + stick dominant',0,0,1),('Movement','StrictTools','Sélection outils sécurisée (retour au neutre)',0,0,1),('Visual','ObjectLab','Laboratoire 3D (exclusif, sans commandes jeu)',0,0,1),('Visual','Hands','Canal visualiseur local',0,0,1),('Visual','Overlay','Mains dans le casque',0,0,1),('Visual','Laser','Pointeur visuel',0,0,1),('Visual','Haptics','Vibrations',0,0,1),('Visual','HapticPercent','Intensité vibration (%)',25,0,100)]
-KEYS = {0:'Désactivé',256:'Souris gauche',257:'Souris droite',0x01:'Échap',0x0e:'Retour arrière',0x0f:'Tab',0x1c:'Entrée',0x1d:'Ctrl gauche',0x2a:'Maj gauche',0x36:'Maj droite',0x38:'Alt gauche',0x39:'Espace'}
-for start, labels in [(2,'1234567890'),(0x10,'AZERTYUIOP'),(0x1e,'QSDFGHJKLM'),(0x2c,'WXCVBN')]:
- for offset,label in enumerate(labels): KEYS[start+offset]=label
-for i in range(1,13):
- if i!=10: KEYS[0x3a+i if i<=10 else 0x57+i-11]='F'+str(i)
-# F10 reserved by ED-UP; all other uncommon codes remain readable for existing files.
-def label(v): return f'{KEYS.get(v,"Code physique")} [0x{v:02X}]'
+# Physical scan codes are layout-independent; their displayed key names are not.
+LANGUAGES = {'Français':'fr', 'English':'en'}
+LAYOUTS = ('AZERTY','QWERTY')
+ACTION_EN = dict(zip((k for _,k,_,_ in ACTIONS), (
+ 'Move forward','Move backward','Strafe left','Strafe right','Jump','Interact','Crouch','Sprint',
+ 'Cycle equipment','Reload','Primary action','Secondary action','Energy link','Profile analyser',
+ 'Suit tool','Holster equipment','Flashlight','Tool mode','Draw primary weapon','Draw secondary weapon')))
+OPTION_EN = dict(zip(((s,k) for s,k,_,_,_,_ in OPTIONS), (
+ 'Motion aiming','Two-handed aiming (experimental)','Left-handed profile (swap controllers)',
+ 'Hand sensitivity (px/degree)','Invert vertical axis','Turning: 0 smooth, 1/2/3 = nominal 15/30/45°',
+ 'Turn calibration (px/degree)','Extra look deadzone (%)','Stick look sensitivity (px/s)',
+ 'Tool layer (non-dominant grip)','Equipment gestures (support grip then dominant grip)',
+ 'Body zone scale (%)','Support wrist menu (optional)','Radial menu (support grip + dominant stick + A)',
+ 'Weapon selection: support grip + dominant stick','Safe tool selection (return to neutral)',
+ '3D object lab (exclusive, no game input)','Local hand viewer channel','Hands in headset',
+ 'Visual pointer','Haptics','Haptic intensity (%)')))
+def tr(language, fr, en):
+ return en if language == 'en' else fr
+
+def initial_language():
+ try: return 'fr' if (locale.getlocale()[0] or '').lower().startswith('fr') else 'en'
+ except (ValueError,TypeError):return 'fr'
+
+def default_layout(language):return 'QWERTY' if language=='en' else 'AZERTY'
+
+def key_names(language='fr', layout='AZERTY'):
+ names={
+  0:tr(language,'Désactivé','Disabled'),256:tr(language,'Souris gauche','Left mouse'),
+  257:tr(language,'Souris droite','Right mouse'),0x01:tr(language,'Échap','Esc'),
+  0x0e:tr(language,'Retour arrière','Backspace'),0x0f:'Tab',0x1c:tr(language,'Entrée','Enter'),
+  0x1d:tr(language,'Ctrl gauche','Left Ctrl'),0x2a:tr(language,'Maj gauche','Left Shift'),
+  0x36:tr(language,'Maj droite','Right Shift'),0x38:tr(language,'Alt gauche','Left Alt'),
+  0x39:tr(language,'Espace','Space')}
+ if layout not in LAYOUTS:raise ValueError('Unknown keyboard layout: '+str(layout))
+ rows=('QWERTYUIOP','ASDFGHJKL;', 'ZXCVBNM') if layout=='QWERTY' else ('AZERTYUIOP','QSDFGHJKLM','WXCVBN,')
+ for start,labels in zip((2,0x10,0x1e,0x2c),('1234567890',*rows)):
+  for offset,key in enumerate(labels):names[start+offset]=key
+ for i in range(1,13):
+  if i!=10:names[0x3a+i if i<=10 else 0x57+i-11]='F'+str(i)
+ return names
+
+# F10 reserved by ED-UP; uncommon codes remain readable.
+KEYS=key_names()
+def label(v,language='fr',layout='AZERTY'):
+ return f'{key_names(language,layout).get(v,tr(language,"Code physique","Physical key"))} [0x{v:02X}]'
 def defaults():
  return {(s,k):v for s,k,_,v in ACTIONS}|{(s,k):v for s,k,_,v,_,_ in OPTIONS}
-def tool_preset(values):
+def tool_preset(values, layout='AZERTY', language='fr'):
  # Explicit example, not detected game bindings. Validate before altering the form.
+ if layout not in LAYOUTS:raise ValueError('Unknown keyboard layout: '+str(layout))
  proposed=dict(values)
- for key,code in zip(('EnergyLink','ProfileAnalyser','SuitTool','Holster','Flashlight','ToolMode'),(4,5,6,0x23,0x14,0x32)):
+ # M is 0x27 on French AZERTY; 0x32 on English QWERTY.
+ for key,code in zip(('EnergyLink','ProfileAnalyser','SuitTool','Holster','Flashlight','ToolMode'),(4,5,6,0x23,0x14,0x27 if layout=='AZERTY' else 0x32)):
   proposed['Tools',key]=code
- return validate(proposed)
+ return validate(proposed,language)
 
-def validate(values):
+def validate(values,language='fr'):
  seen={}
  for s,k,title,_ in ACTIONS:
-  v=values[s,k]
-  if type(v) is not int or not (0<=v<=127 or (s=='Bindings' and v in (256,257))) or v==0x44: raise ValueError(f'{title} : code invalide ou F10 réservé.')
-  if v and v in seen: raise ValueError(f'Affectation en double : {title} / {seen[v]}')
+  v=values[s,k];title=tr(language,title,ACTION_EN[k])
+  if type(v) is not int or not (0<=v<=127 or (s=='Bindings' and v in (256,257))) or v==0x44: raise ValueError(tr(language,f'{title} : code invalide ou F10 réservé.',f'{title}: invalid code or reserved F10.'))
+  if v and v in seen: raise ValueError(tr(language,f'Affectation en double : {title} / {seen[v]}',f'Duplicate assignment: {title} / {seen[v]}'))
   if v: seen[v]=title
  for s,k,title,_,lo,hi in OPTIONS:
-  v=values[s,k]
-  if type(v) is not int or not lo<=v<=hi: raise ValueError(f'{title} : valeur attendue entre {lo} et {hi}.')
+  v=values[s,k];title=tr(language,title,OPTION_EN[s,k])
+  if type(v) is not int or not lo<=v<=hi: raise ValueError(tr(language,f'{title} : valeur attendue entre {lo} et {hi}.',f'{title}: expected a value between {lo} and {hi}.'))
  return values
 
-def read(path):
+def read(path,language='fr'):
  values=defaults(); cfg=configparser.ConfigParser(interpolation=None); cfg.optionxform=str.lower
  if path.exists():
   with path.open('r',encoding='utf-8-sig') as f: cfg.read_file(f)
@@ -52,17 +93,17 @@ def read(path):
    if s.lower() in sections and cfg.has_option(sections[s.lower()],k): values[s,k]=int(cfg.get(sections[s.lower()],k),0)
   for s,k,_,_,_,_ in OPTIONS:
    if s.lower() in sections and cfg.has_option(sections[s.lower()],k): values[s,k]=int(cfg.get(sections[s.lower()],k),10)
- return validate(values)
+ return validate(values,language)
 
-def save(path,values, *, overwrite=True):
- validate(values)
- if path.name.lower()!='edup-vr-tools.ini': raise ValueError('Nom du fichier INI incorrect.')
- if not path.parent.is_dir(): raise ValueError('Dossier inexistant.')
+def save(path,values, *, overwrite=True, language='fr'):
+ validate(values,language)
+ if path.name.lower()!='edup-vr-tools.ini': raise ValueError(tr(language,'Nom du fichier INI incorrect.','Incorrect INI filename.'))
+ if not path.parent.is_dir(): raise ValueError(tr(language,'Dossier inexistant.','Folder does not exist.'))
  # Preserve unrelated INI settings. ConfigParser rewrites formatting and comments.
  cfg=configparser.ConfigParser(interpolation=None);cfg.optionxform=str
- if path.is_symlink(): raise ValueError('Lien symbolique refusé pour le fichier INI.')
+ if path.is_symlink(): raise ValueError(tr(language,'Lien symbolique refusé pour le fichier INI.','Symbolic links are not allowed for the INI file.'))
  if path.exists():
-  if not overwrite: raise FileExistsError('Configuration existante conservée.')
+  if not overwrite: raise FileExistsError(tr(language,'Configuration existante conservée.','Existing configuration preserved.'))
   with path.open('r',encoding='utf-8-sig') as f: cfg.read_file(f)
  for s,k,v in [(s,k,f'0x{values[s,k]:X}') for s,k,_,_ in ACTIONS]+[(s,k,str(values[s,k])) for s,k,_,_,_,_ in OPTIONS]:
   section=next((x for x in cfg.sections() if x.lower()==s.lower()),s)
@@ -74,10 +115,10 @@ def save(path,values, *, overwrite=True):
  try:
   with os.fdopen(fd,'w',encoding='utf-8',newline='\n') as f: cfg.write(f);f.flush();os.fsync(f.fileno())
   if overwrite:
-   if path.is_symlink(): raise ValueError('Lien symbolique refusé pour le fichier INI.')
+   if path.is_symlink(): raise ValueError(tr(language,'Lien symbolique refusé pour le fichier INI.','Symbolic links are not allowed for the INI file.'))
    if path.exists():
     backup=path.with_suffix('.ini.bak')
-    if backup.is_symlink(): raise ValueError('Lien symbolique refusé pour la sauvegarde.')
+    if backup.is_symlink(): raise ValueError(tr(language,'Lien symbolique refusé pour la sauvegarde.','Symbolic links are not allowed for the backup.'))
     shutil.copy2(path,backup)
    os.replace(tmp,path)
   else:
@@ -196,143 +237,233 @@ def discover_game_folders(roots):
     if (candidate/'EliteDangerous64.exe').is_file():candidates.append(candidate)
  return unique_paths(candidates)
 
-def automatic_profile():
- """Conservative AZERTY examples, not imported game bindings."""
- values=tool_preset(defaults())
+def automatic_profile(layout='AZERTY',language='fr'):
+ """Conservative layout-specific examples, not imported game bindings."""
+ values=tool_preset(defaults(),layout,language)
  values['MotionAim','Enabled']=0
  values['Movement','StrictTools']=1
- return validate(values)
+ return validate(values,language)
 
-def prepare_automatic(folder):
+def prepare_automatic(folder,layout='AZERTY',language='fr'):
  folder=Path(folder)
- if not (folder/'EliteDangerous64.exe').is_file():raise ValueError('EliteDangerous64.exe est absent.')
+ if not (folder/'EliteDangerous64.exe').is_file():raise ValueError(tr(language,'EliteDangerous64.exe est absent.','EliteDangerous64.exe is missing.'))
  p=folder/'edup-vr-tools.ini'
- if p.is_symlink():raise ValueError('Lien symbolique refusé pour le fichier INI.')
- if p.exists():return p,read(p),True
- return p,automatic_profile(),False
+ if p.is_symlink():raise ValueError(tr(language,'Lien symbolique refusé pour le fichier INI.','Symbolic links are not allowed for the INI file.'))
+ if p.exists():return p,read(p,language),True
+ return p,automatic_profile(layout,language),False
 
 def main():
  import tkinter as tk
  from tkinter import ttk,filedialog,messagebox
- root=tk.Tk();root.title('ED-UP VR Control Center — Configuration automatique');root.geometry('780x520');root.minsize(680,490)
+ root=tk.Tk();root.geometry('800x560');root.minsize(700,520)
+ initial=initial_language()
+ language=tk.StringVar(value='English' if initial=='en' else 'Français')
+ keyboard=tk.StringVar(value=default_layout(initial))
+ manual_layout=False
+ def lang():return LANGUAGES[language.get()]
+ def t(fr,en):return tr(lang(),fr,en)
+ # Retain message pairs so switching languages never reloads or mutates a profile.
+ static=[];messages={};tab_names=[]
+ def display(var,fr,en):
+  messages[str(var)]=(var,fr,en);var.set(t(fr,en))
+ def localized(widget,fr,en):
+  static.append((widget,fr,en));widget.configure(text=t(fr,en));return widget
+ def lbl(parent,fr,en,**kw):return localized(ttk.Label(parent,**kw),fr,en)
+ def btn(parent,fr,en,**kw):return localized(ttk.Button(parent,**kw),fr,en)
+ def register_tab(notebook,tab,fr,en):
+  notebook.add(tab,text=t(fr,en));tab_names.append((notebook,tab,fr,en))
+ def error(fr,en,exc):messagebox.showerror(t(fr,en),str(exc),parent=root)
+ def confirm(fr,en,body_fr,body_en):return messagebox.askyesno(t(fr,en),t(body_fr,body_en),parent=root)
+ def title():root.title(t('ED-UP VR Control Center — Configuration automatique','ED-UP VR Control Center — Automatic setup'))
+ title()
  style=ttk.Style(root);style.theme_use('clam');style.configure('Header.TLabel',font=('Segoe UI',18,'bold'));style.configure('TButton',padding=6)
  body=ttk.Frame(root,padding=16);body.pack(fill='both',expand=True)
- ttk.Label(body,text='ED-UP VR CONTROL CENTER',style='Header.TLabel').pack(anchor='w');ttk.Label(body,text='Odyssey à pied • Meta Quest / OpenXR • Configuration locale').pack(anchor='w',pady=(0,12))
- path=tk.StringVar(value='');status=tk.StringVar(value='Aucun fichier modifié.');row=ttk.Frame(body);row.pack(fill='x');ttk.Entry(row,textvariable=path,state='readonly').pack(side='left',fill='x',expand=True)
+ ttk.Label(body,text='ED-UP VR CONTROL CENTER',style='Header.TLabel').pack(anchor='w')
+ lbl(body,'Odyssey à pied • Meta Quest / OpenXR • Configuration locale','Odyssey on foot • Meta Quest / OpenXR • Local configuration').pack(anchor='w',pady=(0,8))
+ preferences=ttk.Frame(body);preferences.pack(fill='x',pady=(0,10))
+ ttk.Label(preferences,text='Language / Langue').pack(side='left',padx=(0,8))
+ lang_choice=ttk.Combobox(preferences,textvariable=language,values=tuple(LANGUAGES),state='readonly',width=12);lang_choice.pack(side='left')
+ lbl(preferences,'Clavier','Keyboard').pack(side='left',padx=(18,8))
+ layout_choice=ttk.Combobox(preferences,textvariable=keyboard,values=LAYOUTS,state='readonly',width=10);layout_choice.pack(side='left')
+ path=tk.StringVar();status=tk.StringVar();display(status,'Aucun fichier modifié.','No files changed.')
+ row=ttk.Frame(body);row.pack(fill='x');ttk.Entry(row,textvariable=path,state='readonly').pack(side='left',fill='x',expand=True)
  footer=ttk.Frame(body);footer.pack(side='bottom',fill='x')
  ttk.Label(footer,textvariable=status,wraplength=730,justify='left').pack(anchor='w',pady=(10,0))
- mode=tk.Frame(body);mode.pack(fill='both',expand=True,pady=12)
+ mode=ttk.Frame(body);mode.pack(fill='both',expand=True,pady=12)
  simple=ttk.Frame(mode,padding=14);simple.pack(fill='both',expand=True)
  advanced=ttk.Frame(mode)
- tabs=ttk.Notebook(advanced);tabs.pack(fill='both',expand=True,pady=(0,12));vars={}; comboboxes={}
- runtime_summary=tk.StringVar(value='Recherche du runtime OpenXR…')
- target_summary=tk.StringVar(value='Recherche du dossier Steam…')
+ tabs=ttk.Notebook(advanced);tabs.pack(fill='both',expand=True,pady=(0,12));vars={};comboboxes={}
+ runtime_summary=tk.StringVar();target_summary=tk.StringVar();profile_summary=tk.StringVar()
+ display(runtime_summary,'Recherche du runtime OpenXR…','Looking for the OpenXR runtime…')
+ display(target_summary,'Recherche du dossier Steam…','Looking for the Steam game folder…')
  style.configure('Auto.TButton',font=('Segoe UI',13,'bold'),padding=12)
- ttk.Label(simple,text='Configuration automatique',font=('Segoe UI',16,'bold')).pack(anchor='w')
+ lbl(simple,'Configuration automatique','Automatic setup',font=('Segoe UI',16,'bold')).pack(anchor='w')
  ttk.Label(simple,textvariable=runtime_summary,wraplength=650).pack(anchor='w',pady=(12,4))
  ttk.Label(simple,textvariable=target_summary,wraplength=650,justify='left').pack(anchor='w',pady=4)
- ttk.Label(simple,text='Profil initial : Quest / AZERTY droitier • commandes à pied et outils • fonctions expérimentales désactivées.',wraplength=650,justify='left').pack(anchor='w',pady=(12,4))
- ttk.Label(simple,text='Les touches sont des exemples à faire correspondre dans le jeu. Aucun changement de SteamVR, du jeu ou de ses DLL.',wraplength=650,justify='left').pack(anchor='w',pady=(0,12))
- for title,section in [('Déplacements / actions','Bindings'),('Outils / combinaison','Tools'),('Armes','Weapons')]:
-  tab=ttk.Frame(tabs,padding=14);tabs.add(tab,text=title)
-  ttk.Label(tab,text='Codes physiques AZERTY ; reproduire les mêmes liaisons dans le jeu.').grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,8))
+ ttk.Label(simple,textvariable=profile_summary,wraplength=650,justify='left').pack(anchor='w',pady=(12,4))
+ lbl(simple,'Les touches sont des exemples à faire correspondre dans le jeu. Aucun changement de SteamVR, du jeu ou de ses DLL.',
+  'Key bindings are examples to match in-game. No changes to SteamVR, the game or its DLLs.',wraplength=650,justify='left').pack(anchor='w',pady=(0,12))
+ binding_hint=tk.StringVar()
+ def layout_text():
+  layout=keyboard.get()
+  display(profile_summary,f'Profil initial : Quest / {layout} droitier • commandes à pied et outils • fonctions expérimentales désactivées.',
+   f'Initial profile: Quest / {layout} right-handed • on-foot controls and tools • experimental features disabled.')
+  display(binding_hint,f'Codes physiques {layout} ; reproduire les mêmes liaisons dans le jeu.',
+   f'{layout} physical key codes; match the same bindings in-game.')
+ layout_text()
+ def key_label(code):return label(code,lang(),keyboard.get())
+ def choices(section):return [key_label(k) for k in sorted(key_names(lang(),keyboard.get())) if section=='Bindings' or k<256]
+ for fr,en,section in [('Déplacements / actions','Movement / actions','Bindings'),('Outils / combinaison','Tools / suit','Tools'),('Armes','Weapons','Weapons')]:
+  tab=ttk.Frame(tabs,padding=14);register_tab(tabs,tab,fr,en)
+  ttk.Label(tab,textvariable=binding_hint).grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,8))
   tab.columnconfigure(1,weight=1)
-  for i,(s,k,t,v) in enumerate([a for a in ACTIONS if a[0]==section],1):
-   ttk.Label(tab,text=t).grid(row=i,column=0,sticky='w',padx=(0,20),pady=3)
-   var=tk.StringVar(value=label(v));vars[s,k]=var;choices=[label(x) for x in sorted(KEYS) if section=='Bindings' or x<256]
-   c=ttk.Combobox(tab,textvariable=var,values=choices,state='readonly');c.grid(row=i,column=1,sticky='ew',pady=3);comboboxes[s,k]=c
- settings=ttk.Frame(tabs,padding=14);tabs.add(settings,text='Sensibilité / affichage');settings.columnconfigure(1,weight=1)
- comfort=ttk.Frame(tabs,padding=14);tabs.add(comfort,text='Confort VR');comfort.columnconfigure(1,weight=1)
- for i,(s,k,t,v,lo,hi) in enumerate(OPTIONS):
+  for i,(s,k,fr,v) in enumerate([a for a in ACTIONS if a[0]==section],1):
+   lbl(tab,fr,ACTION_EN[k]).grid(row=i,column=0,sticky='w',padx=(0,20),pady=3)
+   var=tk.StringVar(value=key_label(v));vars[s,k]=var
+   c=ttk.Combobox(tab,textvariable=var,values=choices(section),state='readonly');c.grid(row=i,column=1,sticky='ew',pady=3);comboboxes[s,k]=c
+ settings=ttk.Frame(tabs,padding=14);register_tab(tabs,settings,'Sensibilité / affichage','Sensitivity / display');settings.columnconfigure(1,weight=1)
+ comfort=ttk.Frame(tabs,padding=14);register_tab(tabs,comfort,'Confort VR','VR comfort');comfort.columnconfigure(1,weight=1)
+ for i,(s,k,fr,v,lo,hi) in enumerate(OPTIONS):
   pane=comfort if s=='Movement' else settings
   var=tk.IntVar(value=v);vars[s,k]=var
-  if hi==1: ttk.Checkbutton(pane,text=t,variable=var).grid(row=i,column=0,columnspan=2,sticky='w',pady=5)
+  if hi==1:localized(ttk.Checkbutton(pane,variable=var),fr,OPTION_EN[s,k]).grid(row=i,column=0,columnspan=2,sticky='w',pady=5)
   else:
-   ttk.Label(pane,text=t).grid(row=i,column=0,sticky='w',pady=5);ttk.Spinbox(pane,from_=lo,to=hi,textvariable=var,width=10).grid(row=i,column=1,sticky='w')
- diag=ttk.Frame(tabs,padding=14);tabs.add(diag,text='Diagnostic / aide');result=tk.StringVar(value='Aucun dossier sélectionné.');ttk.Label(diag,textvariable=result,wraplength=680,justify='left').pack(anchor='w',pady=(0,12));ttk.Label(diag,text='Ce panneau ne communique pas directement avec le casque.\nPour calibrer : en jeu à pied, F10 puis contrôleurs au neutre ;\nmaintenir le grip dominant pour recaler la visée relative.\nPour deux mains : grip dominant, puis grip non dominant.\nFermer le jeu avant de modifier le fichier. Redémarrage obligatoire.\nEDUP_VR_ONFOOT=1 reste nécessaire dans l’environnement du jeu.\nLes variables EDUP_VR_HANDS/OVERLAY/LASER/HAPTICS à 0 ou 1\nont priorité sur les choix de ce panneau.',justify='left').pack(anchor='w')
- runtime_tab=ttk.Frame(tabs,padding=14);tabs.add(runtime_tab,text='SteamVR / OpenXR')
- runtime_text=tk.StringVar(value='Cliquez sur Détecter le runtime.')
+   lbl(pane,fr,OPTION_EN[s,k]).grid(row=i,column=0,sticky='w',pady=5);ttk.Spinbox(pane,from_=lo,to=hi,textvariable=var,width=10).grid(row=i,column=1,sticky='w')
+ diag=ttk.Frame(tabs,padding=14);register_tab(tabs,diag,'Diagnostic / aide','Diagnostics / help')
+ result=tk.StringVar();display(result,'Aucun dossier sélectionné.','No folder selected.')
+ ttk.Label(diag,textvariable=result,wraplength=680,justify='left').pack(anchor='w',pady=(0,12))
+ lbl(diag,'Ce panneau ne communique pas directement avec le casque.\nPour calibrer : en jeu à pied, F10 puis contrôleurs au neutre ;\nmaintenir le grip dominant pour recaler la visée relative.\nPour deux mains : grip dominant, puis grip non dominant.\nFermer le jeu avant de modifier le fichier. Redémarrage obligatoire.\nEDUP_VR_ONFOOT=1 reste nécessaire dans l’environnement du jeu.\nLes variables EDUP_VR_HANDS/OVERLAY/LASER/HAPTICS à 0 ou 1\nont priorité sur les choix de ce panneau.',
+  'This panel does not communicate directly with your headset.\nTo calibrate: on foot in-game, press F10 with controllers neutral;\nhold the dominant grip to re-center relative aiming.\nFor two-handed aiming: dominant grip, then non-dominant grip.\nClose the game before editing the file. A restart is required.\nEDUP_VR_ONFOOT=1 is still required in the game environment.\nEDUP_VR_HANDS/OVERLAY/LASER/HAPTICS environment variables\nset to 0 or 1 override this panel.',justify='left').pack(anchor='w')
+ runtime_tab=ttk.Frame(tabs,padding=14);register_tab(tabs,runtime_tab,'SteamVR / OpenXR','SteamVR / OpenXR')
+ runtime_text=tk.StringVar();display(runtime_text,'Cliquez sur Détecter le runtime.','Click Detect runtime.')
  ttk.Label(runtime_tab,textvariable=runtime_text,wraplength=680,justify='left').pack(anchor='w',pady=(0,12))
  def refresh_runtime():
   try:
    r=active_runtime()
-   runtime_summary.set('OpenXR : '+r['provider']+(' — bibliothèque présente' if r['library_ok'] else ' — bibliothèque non confirmée')+' (casque non testé)')
-   runtime_text.set('Runtime : '+r['provider']+'\nSource : '+r['source']+'\nManifest : '+(r['manifest'] or 'absent')+'\nManifest valide : '+('oui' if r['manifest_ok'] else 'non')+'\nBibliothèque : '+(r['library'] or 'inconnue')+'\nFichier présent : '+('oui' if r['library_ok'] else 'non')+('\nErreur : '+r['error'] if r['error'] else ''))
+   provider=r['provider'];provider_en={'Non détecté':'Not detected','Autre / inconnu':'Other / unknown'}.get(provider,provider)
+   err=r['error'];err_en={'Manifest trop volumineux (limite 1 Mio)':'Manifest too large (1 MiB limit)','Structure du manifest invalide':'Invalid manifest structure','Manifest OpenXR invalide':'Invalid OpenXR manifest'}.get(err,err)
+   display(runtime_summary,'OpenXR : '+provider+(' — bibliothèque présente' if r['library_ok'] else ' — bibliothèque non confirmée')+' (casque non testé)',
+    'OpenXR: '+provider_en+(' — library found' if r['library_ok'] else ' — library not confirmed')+' (headset not tested)')
+   display(runtime_text,'Runtime : '+provider+'\nSource : '+r['source']+'\nManifest : '+(r['manifest'] or 'absent')+'\nManifest valide : '+('oui' if r['manifest_ok'] else 'non')+'\nBibliothèque : '+(r['library'] or 'inconnue')+'\nFichier présent : '+('oui' if r['library_ok'] else 'non')+('\nErreur : '+err if err else ''),
+    'Runtime: '+provider_en+'\nSource: '+r['source'].replace('bits','bit')+'\nManifest: '+(r['manifest'] or 'missing')+'\nValid manifest: '+('yes' if r['manifest_ok'] else 'no')+'\nLibrary: '+(r['library'] or 'unknown')+'\nFile found: '+('yes' if r['library_ok'] else 'no')+('\nError: '+err_en if err_en else ''))
    return r
   except Exception as e:
-   runtime_text.set('Diagnostic indisponible : '+str(e));runtime_summary.set('OpenXR : diagnostic indisponible');return {}
- ttk.Button(runtime_tab,text='Détecter le runtime',command=refresh_runtime).pack(anchor='w',pady=8)
- ttk.Label(runtime_tab,text='SteamVR : ouvrir ses paramètres OpenXR et choisir SteamVR comme runtime si souhaité.\nMeta : utiliser les réglages OpenXR de Meta Quest Link.\nRelancer le jeu après changement. Aucun changement automatique.\nLe diagnostic ne démarre pas une session XR et ne valide pas les manettes.',wraplength=680,justify='left').pack(anchor='w')
+   display(runtime_text,'Diagnostic indisponible : '+str(e),'Diagnostics unavailable: '+str(e));display(runtime_summary,'OpenXR : diagnostic indisponible','OpenXR: diagnostics unavailable');return {}
+ btn(runtime_tab,'Détecter le runtime','Detect runtime',command=refresh_runtime).pack(anchor='w',pady=8)
+ lbl(runtime_tab,'SteamVR : ouvrir ses paramètres OpenXR et choisir SteamVR comme runtime si souhaité.\nMeta : utiliser les réglages OpenXR de Meta Quest Link.\nRelancer le jeu après changement. Aucun changement automatique.\nLe diagnostic ne démarre pas une session XR et ne valide pas les manettes.',
+  'SteamVR: use its OpenXR settings to select SteamVR as your runtime if desired.\nMeta: use the Meta Quest Link OpenXR settings.\nRestart the game after changing the runtime. No automatic changes are made.\nDiagnostics do not start an XR session or validate controllers.',wraplength=680,justify='left').pack(anchor='w')
+ def code_from_var(var):return int(var.get().rsplit('[0x',1)[1][:-1],16)
  def apply(values):
   for s,k,_,_ in ACTIONS:
-   val=label(values[s,k]);c=comboboxes[s,k];choices=list(c['values']);
-   if val not in choices: c.configure(values=choices+[val])
-   vars[s,k].set(val)
+   val=key_label(values[s,k]);available=choices(s)
+   if val not in available:available.append(val)
+   comboboxes[s,k].configure(values=available);vars[s,k].set(val)
   for s,k,_,_,_,_ in OPTIONS: vars[s,k].set(values[s,k])
  def collect():
-  vals={(s,k):int(vars[s,k].get().rsplit('[0x',1)[1][:-1],16) for s,k,_,_ in ACTIONS}
-  vals.update({(s,k):vars[s,k].get() for s,k,_,_,_,_ in OPTIONS});return validate(vals)
+  vals={(s,k):code_from_var(vars[s,k]) for s,k,_,_ in ACTIONS}
+  vals.update({(s,k):vars[s,k].get() for s,k,_,_,_,_ in OPTIONS});return validate(vals,lang())
  def preset_tools():
   try:
-   if not messagebox.askyesno('Préréglage Odyssey','Appliquer les six touches exemples 3, 4, 5, H, T, M ? Reproduisez ces liaisons dans le jeu. Aucun fichier ne sera écrit avant Enregistrer.'):return
-   apply(tool_preset(collect()));status.set('Préréglage outils chargé, non enregistré.');check()
-  except Exception as e:messagebox.showerror('Préréglage impossible',str(e))
+   if not confirm('Préréglage Odyssey','Odyssey preset','Appliquer les six touches exemples 3, 4, 5, H, T, M ? Reproduisez ces liaisons dans le jeu. Aucun fichier ne sera écrit avant Enregistrer.',
+    'Apply the six example keys 3, 4, 5, H, T, M? Match these bindings in-game. No files are written until Save.'):return
+   apply(tool_preset(collect(),keyboard.get(),lang()));display(status,'Préréglage outils chargé, non enregistré.','Tool preset loaded, not saved.');check()
+  except Exception as e:error('Préréglage impossible','Preset failed',e)
  def choose_folder(folder):
   try:
-   p,values,existing=prepare_automatic(folder)
+   p,values,existing=prepare_automatic(folder,keyboard.get(),lang())
    path.set(str(p));apply(values)
-   target_summary.set('Profil existant détecté et conservé.' if existing else 'Elite Dangerous détecté ; nouveau profil disponible.')
-   status.set('Profil existant chargé sans modification.' if existing else 'Profil automatique prêt, non enregistré.')
+   if existing:
+    display(target_summary,'Profil existant détecté et conservé.','Existing profile detected and preserved.')
+    display(status,'Profil existant chargé sans modification.','Existing profile loaded without changes.')
+   else:
+    display(target_summary,'Elite Dangerous détecté ; nouveau profil disponible.','Elite Dangerous detected; new profile available.')
+    display(status,'Profil automatique prêt, non enregistré.','Automatic profile ready, not saved.')
    check();return True
-  except Exception as e:messagebox.showerror('Configuration impossible',str(e));return False
+  except Exception as e:error('Configuration impossible','Setup failed',e);return False
  def browse():
-  folder=filedialog.askdirectory(title='Dossier contenant EliteDangerous64.exe')
+  folder=filedialog.askdirectory(title=t('Dossier contenant EliteDangerous64.exe','Folder containing EliteDangerous64.exe'),parent=root)
   if not folder:return False
   return choose_folder(folder)
  def discover():
   found=discover_game_folders(steam_roots(refresh_runtime()))
   if len(found)==1:choose_folder(found[0])
-  elif len(found)>1:
-   target_summary.set('Plusieurs installations détectées : choisissez le dossier Odyssey.')
-  else:target_summary.set('Dossier du jeu non détecté. Sélectionnez-le si nécessaire.')
+  elif len(found)>1:display(target_summary,'Plusieurs installations détectées : choisissez le dossier Odyssey.','Multiple installations detected: choose the Odyssey folder.')
+  else:display(target_summary,'Dossier du jeu non détecté. Sélectionnez-le si nécessaire.','Game folder not detected. Select it if needed.')
   return found
  def auto_setup():
   try:
    if not path.get():
-    found=discover()
-    if not path.get():
-     if not browse():return
-   p,values,existing=prepare_automatic(Path(path.get()).parent)
+    discover()
+    if not path.get() and not browse():return
+   p,values,existing=prepare_automatic(Path(path.get()).parent,keyboard.get(),lang())
    if existing:
-    apply(values);status.set('Configuration existante conservée et chargée. Aucun fichier modifié.');check();return
-   if not messagebox.askyesno('Configuration automatique','Elite Dangerous est-il fermé ?\n\nCréer un profil Quest / AZERTY droitier dans :\n'+str(p)+'\n\nLes liaisons sont des exemples ; vérifiez leur correspondance dans Odyssey. Aucun fichier existant ne sera remplacé.'):return
-   save(p,values,overwrite=False);apply(values);status.set('Profil automatique enregistré. Vérifiez les touches dans Odyssey avant de tester.');target_summary.set('Profil automatique enregistré.');check()
-  except Exception as e:messagebox.showerror('Configuration impossible',str(e))
+    apply(values);display(status,'Configuration existante conservée et chargée. Aucun fichier modifié.','Existing configuration preserved and loaded. No files changed.');check();return
+   layout=keyboard.get()
+   if not confirm('Configuration automatique','Automatic setup',f'Elite Dangerous est-il fermé ?\n\nCréer un profil Quest / {layout} droitier dans :\n{p}\n\nLes liaisons sont des exemples ; vérifiez leur correspondance dans Odyssey. Aucun fichier existant ne sera remplacé.',
+    f'Is Elite Dangerous closed?\n\nCreate a Quest / {layout} right-handed profile in:\n{p}\n\nBindings are examples; check that they match in Odyssey. No existing file will be overwritten.'):return
+   save(p,values,overwrite=False,language=lang());apply(values)
+   display(status,'Profil automatique enregistré. Vérifiez les touches dans Odyssey avant de tester.','Automatic profile saved. Verify key bindings in Odyssey before testing.')
+   display(target_summary,'Profil automatique enregistré.','Automatic profile saved.');check()
+  except Exception as e:error('Configuration impossible','Setup failed',e)
  def check():
   try:
    collect();p=Path(path.get()) if path.get() else None
-   result.set('Réglages valides.\n'+(f'Fichier : {p}\nINI présent : {p.exists()}\nSauvegarde : {p.with_suffix(".ini.bak").exists()}' if p else 'Aucun dossier sélectionné.')+'\nCasque et DLL : non testés par cette interface.')
-  except Exception as e: result.set('Configuration invalide : '+str(e))
+   fr=f'Fichier : {p}\nINI présent : {p.exists()}\nSauvegarde : {p.with_suffix(".ini.bak").exists()}' if p else 'Aucun dossier sélectionné.'
+   en=f'File: {p}\nINI present: {p.exists()}\nBackup: {p.with_suffix(".ini.bak").exists()}' if p else 'No folder selected.'
+   display(result,'Réglages valides.\n'+fr+'\nCasque et DLL : non testés par cette interface.','Valid settings.\n'+en+'\nHeadset and DLLs: not tested by this interface.')
+  except Exception as e:display(result,'Configuration invalide : '+str(e),'Invalid configuration: '+str(e))
  def write():
   try:
-   if not path.get():raise ValueError('Sélectionnez d’abord le dossier du jeu.')
-   if not messagebox.askyesno('Enregistrement','Le jeu est-il fermé ? Les réglages seront lus au prochain démarrage.'):return
-   if not (Path(path.get()).parent/'EliteDangerous64.exe').is_file():raise ValueError('Dossier du jeu devenu indisponible.')
-   save(Path(path.get()),collect());status.set('Profil enregistré ; ancienne version sauvegardée si présente.');check()
-  except Exception as e:messagebox.showerror('Enregistrement impossible',str(e))
- ttk.Button(row,text='Choisir dossier…',command=browse).pack(side='left',padx=(8,0))
- ttk.Button(simple,text='Configuration automatique',style='Auto.TButton',command=auto_setup).pack(anchor='w',pady=(4,8))
+   if not path.get():raise ValueError(t('Sélectionnez d’abord le dossier du jeu.','Select the game folder first.'))
+   if not confirm('Enregistrement','Save','Le jeu est-il fermé ? Les réglages seront lus au prochain démarrage.','Is the game closed? Settings will be read on the next launch.'):return
+   if not (Path(path.get()).parent/'EliteDangerous64.exe').is_file():raise ValueError(t('Dossier du jeu devenu indisponible.','Game folder is no longer available.'))
+   save(Path(path.get()),collect(),language=lang());display(status,'Profil enregistré ; ancienne version sauvegardée si présente.','Profile saved; previous version backed up if present.');check()
+  except Exception as e:error('Enregistrement impossible','Save failed',e)
+ btn(row,'Choisir dossier…','Choose folder…',command=browse).pack(side='left',padx=(8,0))
+ btn(simple,'Configuration automatique','Automatic setup',style='Auto.TButton',command=auto_setup).pack(anchor='w',pady=(4,8))
  buttons=ttk.Frame(advanced);buttons.pack(fill='x')
- ttk.Button(buttons,text='Vérifier',command=check).pack(side='left')
- ttk.Button(buttons,text='Préréglage outils',command=preset_tools).pack(side='left',padx=8)
- ttk.Button(buttons,text='Réinitialiser le formulaire',command=lambda:(apply(defaults()),status.set('Valeurs par défaut non enregistrées.'))).pack(side='left',padx=8)
- ttk.Button(buttons,text='Enregistrer',command=write).pack(side='right')
+ btn(buttons,'Vérifier','Check',command=check).pack(side='left')
+ btn(buttons,'Préréglage outils','Tool preset',command=preset_tools).pack(side='left',padx=8)
+ def reset_form():
+  apply(defaults());display(status,'Valeurs par défaut non enregistrées.','Default values loaded, not saved.');check()
+ btn(buttons,'Réinitialiser le formulaire','Reset form',command=reset_form).pack(side='left',padx=8)
+ btn(buttons,'Enregistrer','Save',command=write).pack(side='right')
+ def mode_caption():
+  mode_button.configure(text=t('Retour au mode simple','Back to simple mode') if advanced.winfo_manager() else t('Paramètres avancés','Advanced settings'))
  def toggle_mode():
   if advanced.winfo_manager():
-   advanced.pack_forget();simple.pack(fill='both',expand=True);mode_button.configure(text='Paramètres avancés');root.minsize(680,490);root.geometry('780x520')
+   advanced.pack_forget();simple.pack(fill='both',expand=True);root.minsize(700,520);root.geometry('800x560')
   else:
-   simple.pack_forget();advanced.pack(fill='both',expand=True);mode_button.configure(text='Retour au mode simple');root.minsize(720,640);root.geometry('840x760')
- mode_button=ttk.Button(footer,text='Paramètres avancés',command=toggle_mode);mode_button.pack(anchor='w',before=footer.winfo_children()[0])
+   simple.pack_forget();advanced.pack(fill='both',expand=True);root.minsize(760,680);root.geometry('880x800')
+  mode_caption()
+ mode_button=ttk.Button(footer,command=toggle_mode);mode_button.pack(anchor='w',before=footer.winfo_children()[0]);mode_caption()
+ def refresh_labels():
+  # Relabel numeric physical codes only; preserve unsaved options and existing INIs.
+  for s,k,_,_ in ACTIONS:
+   code=code_from_var(vars[s,k]);value=key_label(code);available=choices(s)
+   if value not in available:available.append(value)
+   comboboxes[s,k].configure(values=available);vars[s,k].set(value)
+  layout_text()
+ def language_changed(_event=None):
+  previous_layout=keyboard.get()
+  if not manual_layout:keyboard.set(default_layout(lang()))
+  title()
+  for widget,fr,en in static:widget.configure(text=t(fr,en))
+  for notebook,tab,fr,en in tab_names:notebook.tab(tab,text=t(fr,en))
+  for var,fr,en in messages.values():var.set(t(fr,en))
+  mode_caption();refresh_labels()
+  if previous_layout!=keyboard.get():
+   display(status,'Clavier modifié : réglages conservés ; la création automatique utilise le clavier choisi.',
+    'Keyboard changed: existing settings preserved; automatic creation uses the selected layout.')
+  check()
+ def layout_changed(_event=None):
+  nonlocal manual_layout
+  manual_layout=True;refresh_labels()
+  display(status,'Clavier modifié : codes des réglages conservés ; la création automatique utilise le clavier choisi.',
+   'Keyboard changed: existing setting codes preserved; automatic creation uses the selected layout.')
+  check()
+ lang_choice.bind('<<ComboboxSelected>>',language_changed)
+ layout_choice.bind('<<ComboboxSelected>>',layout_changed)
  root.after_idle(discover)
  root.mainloop()
 if __name__=='__main__':main()
