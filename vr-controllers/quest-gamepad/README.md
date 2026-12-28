@@ -1,10 +1,50 @@
-# Quest 3 → Xbox — Linux / SteamVR experimental bridge
+# Quest 3 → Xbox — Windows / Linux SteamVR experimental bridge
 
 This is a separate, optional approach for players whose Xbox controller already
-works in Elite Dangerous Odyssey. It uses SteamVR Input and Linux uinput to
+works in Elite Dangerous Odyssey. It uses SteamVR Input and either Windows XInput (optional vgamepad with existing ViGEmBus) or Linux uinput to
 create a virtual Xbox 360-compatible device; no ED-UP DLL, game files, keyboard
 bindings, Quest firmware or SteamVR settings are changed. This prototype is
-not a native Quest/Xbox profile for Windows, Meta Quest standalone or WiVRn.
+not a native Quest firmware profile, a Meta-only runtime bridge or a WiVRn integration.
+
+## Windows 11 — test Xbox detection first / Tester la détection
+
+1. Close Elite and unplug the physical Xbox controller. Run the bridge as a normal user.
+2. Install Python 3 (with py launcher and Tkinter), if not already present.
+3. Double-click `quest-gamepad/prepare-windows.cmd` from the tools or source folder.
+   It creates a private Python virtual environment with pinned libraries and sets
+   `VGAMEPAD_SKIP_VIGEMBUS_INSTALL=true` before pip. It does not install a driver.
+4. Windows output requires a working **existing** ViGEmBus kernel driver.
+   Check in PowerShell:
+   `Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'ViGEm|Virtual Gamepad Emulation'`.
+   ViGEmBus is retired and unsupported; no driver is included or installed by these tools.
+   If absent, stop here; installing the archived driver is a separate, optional user
+   decision. Official archived final release:
+   https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0 .
+   Do not bypass Windows driver signature or security checks.
+5. Open Control Center → Quest 3 → Xbox → **Test detection**. Open `joy.cpl`
+   with Win+R. The virtual Xbox device should appear while the helper runs.
+   The probe is intentionally neutral and does not require the headset.
+   Click Stop before proceeding. If it is absent, do not launch the game yet.
+6. Connect the Quest via Quest Link and SteamVR; both controllers and the game
+   must use the same SteamVR session. Native Meta-only OpenXR is not supported
+   by this bridge. Enable SteamVR global overlay input manually if necessary.
+   Click **Enable gamepad** before starting Elite in VR; leave the window running.
+   In the game's on-foot control options, use the Xbox/gamepad preset or assign
+   the virtual buttons. Do not expect a menu entry named Quest 3.
+   Disable the experimental in-game keyboard/mouse controller bridge to avoid
+   double inputs (including EDUP_VR_ONFOOT and F10 activation). No game files are modified.
+
+Command-line equivalent from the folder containing quest_gamepad.py:
+
+```powershell
+.\.venv-quest\Scripts\python.exe .\quest_gamepad.py --probe
+# Ctrl+C, then with SteamVR connected:
+.\.venv-quest\Scripts\python.exe .\quest_gamepad.py --run
+```
+
+The Windows backend and detection flow are experimental. Fixture tests check
+button mapping, XInput directions and the neutral probe; they do not prove
+that the driver, hardware, VR runtime or Elite enumeration works on your PC.
 
 ## Manjaro — installation / first test
 

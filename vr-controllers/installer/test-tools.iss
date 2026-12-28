@@ -1,4 +1,4 @@
-#define AppVersion "0.9.20-preview"
+#define AppVersion "0.9.21-preview"
 [Setup]
 AppId=EDUP-VR-TEST-TOOLS-Philou
 AppName=ED-UP VR Test Tools
@@ -12,7 +12,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=output
-OutputBaseFilename=ED-UP-VR-Test-Setup-v0.9.20-preview-x64
+OutputBaseFilename=ED-UP-VR-Test-Setup-v0.9.21-preview-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -41,6 +41,12 @@ Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
 [Files]
 Source: "payload\edup_hands_viewer.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "payload\control_center.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "payload\quest_gamepad.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "payload\quest-gamepad\actions.json"; DestDir: "{app}\quest-gamepad"; Flags: ignoreversion
+Source: "payload\quest-gamepad\bindings_oculus_touch.json"; DestDir: "{app}\quest-gamepad"; Flags: ignoreversion
+Source: "payload\quest-gamepad\requirements-windows.txt"; DestDir: "{app}\quest-gamepad"; Flags: ignoreversion
+Source: "payload\quest-gamepad\prepare-windows.cmd"; DestDir: "{app}\quest-gamepad"; Flags: ignoreversion
+Source: "payload\quest-gamepad\README.md"; DestDir: "{app}\quest-gamepad"; Flags: ignoreversion
 Source: "payload\edup-vr-tools.ini"; DestDir: "{app}"; DestName: "edup-vr-tools.example.ini"; Flags: ignoreversion
 Source: "payload\diagnostic-openxr.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "payload\open-control-center.cmd"; DestDir: "{app}"; Flags: ignoreversion

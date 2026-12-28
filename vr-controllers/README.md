@@ -1,12 +1,11 @@
-## Quest 3 → Xbox virtual gamepad (experimental Linux alternative)
+## Quest 3 → Xbox virtual gamepad (experimental Windows/Linux alternative)
 
-New optional **Quest 3 → Xbox** mode in the Control Center on Linux. It maps
+New optional **Quest 3 → Xbox** mode in the Control Center on Windows and Linux. It maps
 the two Quest Touch controllers, through SteamVR, to a virtual Xbox-compatible
 gamepad so the usual Xbox-style in-game controls can be tested without
 installing an ED-UP DLL. It does not import or modify existing game bindings.
 Read [setup, mapping, safety requirements and limitations](quest-gamepad/README.md).
-SteamVR global overlay input and local uinput access are required; the mode is
-not yet validated on real Quest 3/Proton hardware or supported on Windows.
+SteamVR global overlay input is required. Linux needs local uinput access; Windows needs an existing optional ViGEmBus driver and vgamepad. The Windows neutral detection test (joy.cpl) does not require SteamVR. No driver is bundled. Real Quest 3/gameplay validation is pending on both platforms.
 Do not run it at the same time as the existing ED-UP controller bridge.
 
 ## Français / English — Control Center

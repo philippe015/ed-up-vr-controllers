@@ -1,12 +1,13 @@
-"""Experimental SteamVR Quest Touch -> Linux Xbox-layout virtual gamepad.
+"""Experimental SteamVR Quest Touch -> Windows/Linux Xbox-layout virtual gamepad.
 
 No game DLLs, no keyboard/mouse synthesis, no game binding files modified.
-Install optional openvr and evdev dependencies only for the Linux bridge.
+Optional backends: evdev/uinput on Linux, vgamepad with existing ViGEmBus on Windows.
 """
 import argparse
 from dataclasses import dataclass
 import math
 import json
+import importlib.util
 import os
 from pathlib import Path
 import signal
@@ -91,9 +92,35 @@ class SafetyGate:
             return NEUTRAL
         return map_sample(sample)
 
-def scene_is_elite(pid,proc=Path('/proc')):
+def windows_process_image(pid):
+    """Query the image name only; no memory access or elevated privileges."""
+    import ctypes
+    from ctypes import wintypes
+    kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+    kernel.OpenProcess.argtypes=(wintypes.DWORD,wintypes.BOOL,wintypes.DWORD)
+    kernel.OpenProcess.restype=wintypes.HANDLE
+    kernel.QueryFullProcessImageNameW.argtypes=(wintypes.HANDLE,wintypes.DWORD,wintypes.LPWSTR,ctypes.POINTER(wintypes.DWORD))
+    kernel.QueryFullProcessImageNameW.restype=wintypes.BOOL
+    kernel.CloseHandle.argtypes=(wintypes.HANDLE,)
+    kernel.CloseHandle.restype=wintypes.BOOL
+    handle=kernel.OpenProcess(0x1000,False,pid)
+    if not handle:return ''
+    try:
+        name=ctypes.create_unicode_buffer(32768)
+        size=wintypes.DWORD(len(name))
+        return name.value if kernel.QueryFullProcessImageNameW(handle,0,name,ctypes.byref(size)) else ''
+    finally:kernel.CloseHandle(handle)
+
+def is_elite_image(path):
+    return path.strip('"').replace(chr(92),'/').rsplit('/',1)[-1].casefold()=='elitedangerous64.exe'
+
+def scene_is_elite(pid,proc=None):
     """Require the actual EliteDangerous64.exe command line on the scene PID."""
     if type(pid) is not int or pid<=0:return False
+    if proc is None and sys.platform=='win32':
+        try:return is_elite_image(windows_process_image(pid))
+        except (OSError,ValueError):return False
+    if proc is None:proc=Path('/proc')
     try:
         # Only read this single PID; no broad process/disk polling.
         with (proc/str(pid)/'cmdline').open('rb') as f:raw=f.read(131073)
@@ -112,11 +139,13 @@ def bounded_json(path):
         return data if isinstance(data,dict) else {}
     except (OSError,ValueError,TypeError):return {}
 
-def openvr_environment(env=None,home=None):
+def openvr_environment(env=None,home=None,platform_name=None):
     """Report the selected OpenVR runtime without loading or changing it."""
     if env is None:env=os.environ
     if home is None:home=Path.home()
-    config=Path(env.get('XDG_CONFIG_HOME') or Path(home)/'.config')
+    platform_name=platform_name or sys.platform
+    windows=platform_name=='win32'
+    config=Path(env.get('LOCALAPPDATA') or Path(home)/'AppData/Local') if windows else Path(env.get('XDG_CONFIG_HOME') or Path(home)/'.config')
     registry=Path(env.get('VR_PATHREG_OVERRIDE') or config/'openvr/openvrpaths.vrpath')
     runtime=bounded_json(registry).get('runtime')
     registered=runtime[0] if isinstance(runtime,list) and runtime and isinstance(runtime[0],str) else ''
@@ -130,29 +159,42 @@ def openvr_environment(env=None,home=None):
         description=(selected+' '+resolved).casefold()
         if 'xrizer' in description:family='xrizer'
         elif 'opencomposite' in description or 'openovr' in description:family='opencomposite'
-        elif steamvr_directory(selected):family='steamvr'
-    manifest=Path(env.get('XR_RUNTIME_JSON') or config/'openxr/1/active_runtime.json')
-    xr=bounded_json(manifest).get('runtime')
+        elif steamvr_directory(selected,platform_name):family='steamvr'
+    manifest=env.get('XR_RUNTIME_JSON')
+    if not manifest and windows and sys.platform=='win32':
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,r'SOFTWARE\Khronos\OpenXR\1',0,winreg.KEY_READ|winreg.KEY_WOW64_64KEY) as key:
+                manifest=winreg.QueryValueEx(key,'ActiveRuntime')[0]
+        except OSError:pass
+    if not manifest and not windows:manifest=str(config/'openxr/1/active_runtime.json')
+    xr=bounded_json(manifest).get('runtime') if manifest else None
     xr=xr if isinstance(xr,dict) else {}
     name=xr.get('name') or xr.get('library_path') or 'unknown'
     return {'registry':str(registry),'registered':registered,'override':override,'selected':selected,
-            'family':family,'openxr_manifest':str(manifest),'openxr':str(name)}
+            'family':family,'openxr_manifest':str(manifest or 'unknown'),'openxr':str(name),'platform':platform_name}
 
-def steamvr_directory(path):
+def steamvr_directory(path,platform_name=None):
     try:
         root=Path(path).expanduser().resolve()
+        if (platform_name or sys.platform)=='win32':
+            return (root.is_dir() and (root/'bin/win64/vrclient_x64.dll').is_file()
+                    and (root/'bin/win64/vrserver.exe').is_file())
         return (root.is_dir() and (root/'bin/linux64/vrclient.so').is_file()
                 and (root/'bin/linux64/vrserver').is_file())
     except (OSError,RuntimeError,ValueError,TypeError):return False
 
 def environment_report(info):
+    backend=('Windows virtual Xbox backend (vgamepad): '
+             +('installed (driver not checked)' if importlib.util.find_spec('vgamepad') else 'not installed')
+             if info['platform']=='win32' else '/dev/uinput writable: '+('yes' if os.access('/dev/uinput',os.W_OK) else 'no'))
     return ('OpenVR registry: '+info['registry']+'\n'
             'OpenVR registered runtime: '+(info['registered'] or 'not found')+'\n'
             'VR_OVERRIDE: '+(info['override'] or 'not set')+'\n'
             'Effective OpenVR: '+(info['selected'] or 'unknown')+' ['+info['family']+']\n'
             'OpenXR manifest: '+info['openxr_manifest']+'\n'
             'OpenXR runtime: '+info['openxr']+'\n'
-            '/dev/uinput writable: '+('yes' if os.access('/dev/uinput',os.W_OK) else 'no'))
+            +backend)
 
 class SteamVRSource:
     """SteamVR Input overlay. No new OpenXR scene or game hooks."""
@@ -243,47 +285,101 @@ class VirtualPad:
         try:self.write(NEUTRAL)
         finally:self.device.close()
 
+class WindowsPad:
+    """Optional vgamepad XInput device. ViGEmBus must already be installed."""
+    def __init__(self,vg):
+        self.vg=vg;self.device=vg.VX360Gamepad();self.previous=None
+        try:self.write(NEUTRAL)
+        except BaseException:
+            self.device=None
+            raise
+    def write(self,frame):
+        if frame==self.previous:return
+        device=self.device
+        lx,ly,rx,ry,lt,rt,hx,hy=frame.axes
+        device.reset()
+        # PadFrame follows Linux coordinates; XInput positive Y means up.
+        device.left_joystick(x_value=lx,y_value=max(-32768,min(32767,-ly)))
+        device.right_joystick(x_value=rx,y_value=max(-32768,min(32767,-ry)))
+        device.left_trigger(value=lt);device.right_trigger(value=rt)
+        names=dict(zip(BUTTONS,('A','B','X','Y','LEFT_SHOULDER','RIGHT_SHOULDER','LEFT_THUMB','RIGHT_THUMB','BACK','START')))
+        pressed=[names[b] for b in sorted(frame.buttons)]
+        if hx:pressed.append('DPAD_RIGHT' if hx>0 else 'DPAD_LEFT')
+        if hy:pressed.append('DPAD_DOWN' if hy>0 else 'DPAD_UP')
+        for name in pressed:
+            device.press_button(button=getattr(self.vg.XUSB_BUTTON,'XUSB_GAMEPAD_'+name))
+        device.update();self.previous=frame
+    def close(self):
+        try:self.write(NEUTRAL)
+        finally:
+            # Release the vgamepad object (CPython destroys the virtual target).
+            self.device=None
+
+def create_pad():
+    if sys.platform=='win32':
+        try:
+            import vgamepad
+            return WindowsPad(vgamepad)
+        except Exception as e:
+            raise RuntimeError('Manette Xbox virtuelle indisponible / Virtual Xbox unavailable. '
+                'Requires vgamepad and an existing working ViGEmBus driver. No driver installed automatically. '
+                'Read quest-gamepad/README.md. '+type(e).__name__+': '+str(e)) from e
+    import evdev
+    return VirtualPad(evdev)
+
 def main(argv=None):
-    parser=argparse.ArgumentParser(description='ED-UP Quest 3 / Xbox-layout SteamVR bridge (Linux experimental)')
+    parser=argparse.ArgumentParser(description='ED-UP Quest 3 / Xbox-layout SteamVR bridge (Windows/Linux experimental)')
     modes=parser.add_mutually_exclusive_group(required=True)
     modes.add_argument('--diagnose',action='store_true',help='No virtual gamepad, inspect mapped SteamVR actions')
     modes.add_argument('--run',action='store_true',help='Create a virtual Xbox-layout gamepad, only output in Elite VR scene')
+    modes.add_argument('--probe',action='store_true',help='Create a neutral virtual device without VR; inspect in joy.cpl or Linux input settings')
     modes.add_argument('--environment',action='store_true',help='Read runtime paths and uinput permission without initializing VR')
     parser.add_argument('--steamvr-path',type=Path,help='Explicit SteamVR installation folder for this process only; use only with the game running through SteamVR')
+    parser.add_argument('--stop-on-stdin',action='store_true',help=argparse.SUPPRESS)
     args=parser.parse_args(argv)
-    if sys.platform!='linux':parser.error('The virtual gamepad bridge currently supports Linux/SteamVR only.')
+    if sys.platform not in ('linux','win32'):parser.error('Windows and Linux only.')
+    windows=sys.platform=='win32'
     if args.steamvr_path:
-        if not steamvr_directory(args.steamvr_path):parser.error('SteamVR installation folder invalid (vrclient.so/vrserver missing).')
+        if not steamvr_directory(args.steamvr_path):parser.error('SteamVR installation folder invalid (native client/server files missing).')
         os.environ['VR_OVERRIDE']=str(args.steamvr_path.expanduser().resolve())
     info=openvr_environment()
     print(environment_report(info),flush=True)
     if args.environment:return 0
-    if os.geteuid()==0:parser.error('Run as your normal desktop user, not root.')
-    if info['family'] in ('xrizer','opencomposite'):
+    if not windows and os.geteuid()==0:parser.error('Run as your normal desktop user, not root.')
+    if not args.probe and info['family'] in ('xrizer','opencomposite'):
         print('Runtime incompatible / Incompatible runtime: '+info['family']+'. Ce pont utilise SteamVR Overlay, pas XRizer/OpenComposite. Aucun changement de configuration effectué. / This bridge requires native SteamVR Overlay. No configuration changed.',flush=True)
         print('Utiliser SteamVR pour le jeu ET le pont, ou conserver WiVRn en attendant une intégration OpenXR native. / Use SteamVR for BOTH game and bridge, or keep WiVRn pending native OpenXR integration.',flush=True)
         return 5
-    if args.run and not os.access('/dev/uinput',os.W_OK):
+    if (args.run or args.probe) and not windows and not os.access('/dev/uinput',os.W_OK):
         print('Accès uinput refusé / uinput permission denied. Check local-seat permissions; do not run as root.',flush=True);return 3
     try:
-        import openvr
-        if args.run:import evdev
+        if not args.probe:import openvr
     except ImportError as e:
-        print('Dépendance manquante / Missing dependency:',e,'— pip install openvr==2.12.1401 evdev',flush=True);return 2
+        print('Dépendance manquante / Missing dependency:',e,'— see quest-gamepad/README.md',flush=True);return 2
     source=None;pad=None;gate=SafetyGate();stop=False;last_status=None;last_frame=None
     def request_stop(*_):
         nonlocal stop
         stop=True
     for sig in (signal.SIGINT,signal.SIGTERM):signal.signal(sig,request_stop)
+    if args.stop_on_stdin:
+        import threading
+        def listen():
+            sys.stdin.readline()
+            request_stop()
+        threading.Thread(target=listen,daemon=True).start()
     def report(message):
         nonlocal last_status
         if message!=last_status:print(message,flush=True);last_status=message
     try:
-        source=SteamVRSource(openvr)
-        if args.run:
-            pad=VirtualPad(evdev)
+        if args.probe or args.run:
+            pad=create_pad()
             print('Manette virtuelle créée / Virtual gamepad created. Déconnecter la manette Xbox physique pour le premier essai.',flush=True)
-        else:print('Diagnostic uniquement / Diagnostic only (no virtual device).',flush=True)
+        if args.probe:
+            print('TEST NEUTRE / NEUTRAL TEST: '+('ouvrir joy.cpl / open joy.cpl' if windows else 'check Linux input devices')+'. Aucun mouvement / No input. Ctrl+C to stop.',flush=True)
+            while not stop:time.sleep(.1)
+            return 0
+        source=SteamVRSource(openvr)
+        if args.diagnose:print('Diagnostic uniquement / Diagnostic only (no virtual device).',flush=True)
         print('SteamVR: enable global input from overlays manually if actions are inactive. Ctrl+C to stop.',flush=True)
         while not stop:
             pid=source.scene();elite=scene_is_elite(pid)
@@ -307,7 +403,7 @@ def main(argv=None):
             time.sleep(TICK)
         return 0
     except PermissionError as e:
-        print('Accès uinput refusé / uinput permission denied:',e,'— use local-seat permission, never run bridge as root.',flush=True);return 3
+        print('Accès refusé / Access denied:',e,'— check backend permissions; do not elevate the bridge.',flush=True);return 3
     except Exception as e:
         print('Pont interrompu / Bridge stopped:',type(e).__name__+':',str(e) or repr(e),flush=True);return 4
     finally:

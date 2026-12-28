@@ -53,8 +53,13 @@ jobs:
           $payload = Join-Path $root 'payload'
           New-Item -ItemType Directory -Path $payload | Out-Null
           Copy-Item build-tools/Release/edup_hands_viewer.exe $payload
-          foreach ($file in @('control_center.py','edup-vr-tools.ini','diagnostic-openxr.ps1')) {
+          foreach ($file in @('control_center.py','quest_gamepad.py','edup-vr-tools.ini','diagnostic-openxr.ps1')) {
             Copy-Item (Join-Path 'vr-controllers' $file) $payload
+          }
+          $quest = Join-Path $payload 'quest-gamepad'
+          New-Item -ItemType Directory -Path $quest | Out-Null
+          foreach ($file in @('actions.json','bindings_oculus_touch.json','requirements-windows.txt','prepare-windows.cmd','README.md')) {
+            Copy-Item (Join-Path 'vr-controllers/quest-gamepad' $file) $quest
           }
           Copy-Item vr-controllers/LICENSE (Join-Path $payload 'LICENSE.txt')
           Copy-Item (Join-Path $root 'open-control-center.cmd') $payload
@@ -73,12 +78,12 @@ jobs:
       - name: Verify silent install and uninstall in isolated runner directory
         run: |
           $ErrorActionPreference = 'Stop'
-          $setup = (Resolve-Path 'vr-controllers/installer/output/ED-UP-VR-Test-Setup-v0.9.20-preview-x64.exe').Path
+          $setup = (Resolve-Path 'vr-controllers/installer/output/ED-UP-VR-Test-Setup-v0.9.21-preview-x64.exe').Path
           $target = Join-Path $env:RUNNER_TEMP 'EDUP-VR-Test-Tools'
           if (Test-Path -LiteralPath $target) { throw 'Test directory already exists' }
           $p = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=english',('/DIR="' + $target + '"'),('/LOG="' + $env:RUNNER_TEMP + '\edup-setup.log"')) -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Setup exit: $($p.ExitCode)" }
-          foreach ($file in @('edup_hands_viewer.exe','control_center.py','edup-vr-tools.example.ini','diagnostic-openxr.ps1','open-control-center.cmd','TEST-GUIDE.md','LICENSE.txt','build-provenance.txt')) {
+          foreach ($file in @('edup_hands_viewer.exe','control_center.py','quest_gamepad.py','quest-gamepad/actions.json','quest-gamepad/bindings_oculus_touch.json','quest-gamepad/requirements-windows.txt','quest-gamepad/prepare-windows.cmd','quest-gamepad/README.md','edup-vr-tools.example.ini','diagnostic-openxr.ps1','open-control-center.cmd','TEST-GUIDE.md','LICENSE.txt','build-provenance.txt')) {
             if (!(Test-Path -LiteralPath (Join-Path $target $file) -PathType Leaf)) { throw "Missing installed file: $file" }
           }
           if (Get-ChildItem -LiteralPath $target -Filter '*.dll' -Recurse) { throw 'Unexpected DLL installed' }
@@ -92,9 +97,9 @@ jobs:
       - name: Upload validated diagnostic installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ED-UP-VR-Test-Setup-v0.9.20-preview-x64
+          name: ED-UP-VR-Test-Setup-v0.9.21-preview-x64
           path: |
-            vr-controllers/installer/output/ED-UP-VR-Test-Setup-v0.9.20-preview-x64.exe
+            vr-controllers/installer/output/ED-UP-VR-Test-Setup-v0.9.21-preview-x64.exe
             vr-controllers/installer/output/SHA256SUMS
           if-no-files-found: error
           retention-days: 30

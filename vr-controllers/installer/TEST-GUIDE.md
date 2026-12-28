@@ -1,4 +1,4 @@
-# ED-UP VR Test Tools v0.9.20-preview / Outils de test
+# ED-UP VR Test Tools v0.9.21-preview / Outils de test
 
 This diagnostic installer is independent of the full integrated game build. It installs only the viewer, French configuration utility, sample INI and read-only OpenXR diagnostic under the current user's LocalAppData. No administrator rights, game DLL installation, runtime changes or automatic game launch.
 
@@ -10,3 +10,9 @@ Full integrated build and package validation are still required before installin
 
 FR: https://github.com/philippe015/ed-up-vr-controllers/blob/main/README.md
 EN: https://github.com/philippe015/ed-up-vr-controllers/blob/main/README.en.md
+
+## Quest 3 → Xbox (Windows experiment)
+
+FR : le bouton Quest 3 → Xbox propose **Tester la détection** (manette neutre, joy.cpl) et **Activer la manette** (SteamVR). Exécuter d’abord quest-gamepad/prepare-windows.cmd pour les bibliothèques Python optionnelles. Nécessite un pilote ViGEmBus déjà installé ; pilote archivé, non fourni et jamais installé automatiquement. Voir quest-gamepad/README.md. Le pont est indépendant du patch intégré ; aucune DLL du jeu n’est modifiée. Ne pas utiliser les deux ponts simultanément. Validation matérielle en attente.
+
+EN: use the optional Quest 3 → Xbox dialog and Test detection before launching Elite. Prepare Python libraries with quest-gamepad/prepare-windows.cmd. Requires an existing ViGEmBus driver (retired, not bundled). See quest-gamepad/README.md. No driver or game DLL is installed. Real hardware/gameplay tests remain pending.

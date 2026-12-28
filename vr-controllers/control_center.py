@@ -256,7 +256,7 @@ def main():
  import tkinter as tk
  from tkinter import ttk,filedialog,messagebox
  root=tk.Tk();bridge_script=Path(__file__).with_name('quest_gamepad.py')
- bridge_available=os.name!='nt' and bridge_script.is_file()
+ bridge_available=bridge_script.is_file()
  simple_geometry='800x620' if bridge_available else '800x560'
  root.geometry(simple_geometry);root.minsize(700,520)
  initial=initial_language()
@@ -424,7 +424,7 @@ def main():
   except Exception as e:error('Enregistrement impossible','Save failed',e)
  btn(row,'Choisir dossier…','Choose folder…',command=browse).pack(side='left',padx=(8,0))
  btn(simple,'Configuration automatique','Automatic setup',style='Auto.TButton',command=auto_setup).pack(anchor='w',pady=(4,8))
- # The separate SteamVR/uinput bridge is opt-in and only shipped in Linux source.
+ # The separate SteamVR virtual gamepad bridge is opt-in.
  bridge_window=None;bridge_process=None
  def stop_bridge():
   nonlocal bridge_process
@@ -432,7 +432,9 @@ def main():
   child=bridge_process
   if child is None:return
   if child.poll() is None:
-   try:child.terminate();child.wait(timeout=2)
+   try:
+    if child.stdin:child.stdin.close()
+    child.wait(timeout=3)
    except subprocess.TimeoutExpired:child.kill();child.wait()
    except OSError:pass
   bridge_process=None
@@ -442,13 +444,15 @@ def main():
   if bridge_window is not None and bridge_window.winfo_exists():
    bridge_window.lift();return
   window=tk.Toplevel(root);bridge_window=window
-  window.title(t('Quest 3 → Xbox (expérimental)','Quest 3 → Xbox (experimental)'));window.geometry('720x440')
+  window.title(t('Quest 3 → Xbox (expérimental)','Quest 3 → Xbox (experimental)'));window.geometry('850x540')
   frame=ttk.Frame(window,padding=14);frame.pack(fill='both',expand=True)
   ttk.Label(frame,text=t('Profil manette Xbox virtuelle','Virtual Xbox controller profile'),font=('Segoe UI',15,'bold')).pack(anchor='w')
   ttk.Label(frame,text=t('Les sticks, boutons A/B/X/Y, gâchettes et grips Quest deviennent les commandes d’une manette Xbox virtuelle. Maintenir les deux clics de stick pour la croix directionnelle ; A = Start, B = Back.',
    'Quest sticks, A/B/X/Y buttons, triggers and grips map to a virtual Xbox controller. Hold both thumbstick clicks for the D-pad; A = Start, B = Back.'),wraplength=680,justify='left').pack(anchor='w',pady=8)
   ttk.Label(frame,text=t('SteamVR requis : activer manuellement les entrées globales des overlays dans les paramètres développeur. La manette virtuelle n’émet que dans la scène VR Elite reconnue. Déconnecter la manette Xbox physique pour le premier essai.',
    'SteamVR required: manually enable global overlay input in developer settings. The virtual gamepad outputs only in a recognized Elite VR scene. Disconnect the physical Xbox controller for the first test.'),wraplength=680,justify='left').pack(anchor='w',pady=(0,8))
+  if os.name=='nt':
+   ttk.Label(frame,text=t('Windows : préparez les dépendances Python avec quest-gamepad/prepare-windows.cmd. ViGEmBus doit déjà être installé (pilote archivé, non fourni). Tester la détection crée une manette neutre ; ouvrez joy.cpl.', 'Windows: prepare Python dependencies with quest-gamepad/prepare-windows.cmd. An existing ViGEmBus driver is required (archived, not included). Test detection creates a neutral pad; open joy.cpl.'),wraplength=790,justify='left').pack(anchor='w',pady=(0,8))
   toolbar=ttk.Frame(frame);toolbar.pack(fill='x')
   log=tk.Text(frame,height=9,wrap='word',state='disabled');log.pack(fill='both',expand=True,pady=8)
   lines=queue.Queue(maxsize=256)
@@ -466,13 +470,13 @@ def main():
    nonlocal bridge_process
    if bridge_process is not None and bridge_process.poll() is None:
     append(t('Arrêtez le pont avant de changer de mode.','Stop the bridge before switching modes.'));return
-   if mode=='--run' and not messagebox.askyesno(t('Activer la manette virtuelle','Enable virtual gamepad'),
-    t('Ce mode expérimental utilise les entrées SteamVR globales pour créer une manette virtuelle. Déconnecter la Xbox physique. Continuer ?','This experimental mode uses global SteamVR input to create a virtual gamepad. Disconnect the physical Xbox controller. Continue?'),parent=window):return
+   if mode in ('--run','--probe') and not messagebox.askyesno(t('Activer la manette virtuelle','Enable virtual gamepad'),
+    t('Créer une manette Xbox virtuelle expérimentale ? Déconnecter la Xbox physique. Aucun pilote ne sera installé. Le test de détection reste neutre.','Create an experimental virtual Xbox gamepad? Disconnect the physical Xbox controller. No driver will be installed. The detection test stays neutral.'),parent=window):return
    # Use the project-local optional venv if installed, otherwise current interpreter.
-   interpreter=bridge_script.parent.parent/'.venv-quest/bin/python'
-   if not interpreter.is_file():interpreter=Path(sys.executable)
+   relative=Path('.venv-quest/Scripts/python.exe' if os.name=='nt' else '.venv-quest/bin/python')
+   interpreter=next((base/relative for base in (bridge_script.parent,bridge_script.parent.parent) if (base/relative).is_file()),Path(sys.executable))
    try:
-    bridge_process=subprocess.Popen([str(interpreter),'-u',str(bridge_script),mode],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
+    bridge_process=subprocess.Popen([str(interpreter),'-u',str(bridge_script),mode,'--stop-on-stdin'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',bufsize=1,env=dict(os.environ,PYTHONIOENCODING='utf-8'))
     threading.Thread(target=reader,args=(bridge_process,),daemon=True).start()
     append(t('Démarrage…','Starting…'))
    except OSError as e:append(str(e))
@@ -483,6 +487,7 @@ def main():
     append(t('Pont arrêté de force.','Bridge force-stopped.'))
   ttk.Button(toolbar,text=t('Vérifier le runtime','Check runtime'),command=lambda:launch('--environment')).pack(side='left',padx=(0,8))
   ttk.Button(toolbar,text=t('Diagnostiquer','Diagnose'),command=lambda:launch('--diagnose')).pack(side='left')
+  ttk.Button(toolbar,text=t('Tester la détection','Test detection'),command=lambda:launch('--probe')).pack(side='left',padx=8)
   ttk.Button(toolbar,text=t('Activer la manette','Enable gamepad'),command=lambda:launch('--run')).pack(side='left',padx=8)
   ttk.Button(toolbar,text=t('Arrêter','Stop'),command=stop).pack(side='left')
   def poll():

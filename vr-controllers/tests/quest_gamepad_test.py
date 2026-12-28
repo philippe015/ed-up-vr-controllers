@@ -123,21 +123,62 @@ class QuestGamepadTests(unittest.TestCase):
             xrizer=base/'xrizer';xrizer.mkdir()
             registry.write_text(json.dumps({'runtime':[str(xrizer)]}))
             wivr.write_text(json.dumps({'runtime':{'name':'WiVRn','library_path':'libopenxr_wivrn.so'}}))
-            info=q.openvr_environment({'XDG_CONFIG_HOME':str(cfg)},base)
+            info=q.openvr_environment({'XDG_CONFIG_HOME':str(cfg)},base,'linux')
             self.assertEqual(info['family'],'xrizer');self.assertEqual(info['openxr'],'WiVRn')
             steam=base/'SteamVR';(steam/'bin/linux64').mkdir(parents=True)
             (steam/'bin/linux64/vrclient.so').touch()
-            self.assertFalse(q.steamvr_directory(steam))
+            self.assertFalse(q.steamvr_directory(steam,'linux'))
             (steam/'bin/linux64/vrserver').touch()
-            self.assertTrue(q.steamvr_directory(steam))
-            info=q.openvr_environment({'XDG_CONFIG_HOME':str(cfg),'VR_OVERRIDE':str(steam)},base)
+            self.assertTrue(q.steamvr_directory(steam,'linux'))
+            info=q.openvr_environment({'XDG_CONFIG_HOME':str(cfg),'VR_OVERRIDE':str(steam)},base,'linux')
             self.assertEqual(info['family'],'steamvr');self.assertEqual(info['registered'],str(xrizer))
             self.assertEqual(info['openxr'],'WiVRn');self.assertEqual(json.loads(registry.read_text())['runtime'],[str(xrizer)])
     def test_openvr_registry_override_and_bad_json(self):
         with tempfile.TemporaryDirectory() as d:
             base=Path(d);registry=base/'override.vrpath';registry.write_text('{bad')
             env={'VR_PATHREG_OVERRIDE':str(registry),'VR_OVERRIDE':'/opt/opencomposite'}
-            info=q.openvr_environment(env,base)
+            info=q.openvr_environment(env,base,'linux')
             self.assertEqual(info['family'],'opencomposite');self.assertEqual(info['registered'],'')
             self.assertEqual(info['registry'],str(registry))
+    def test_windows_backend_axes_buttons_and_neutral(self):
+        class Device:
+            def __init__(self):self.reports=[];self.reset()
+            def reset(self):self.state={'buttons':set()}
+            def left_joystick(self,**v):self.state['left']=v
+            def right_joystick(self,**v):self.state['right']=v
+            def left_trigger(self,value):self.state['lt']=value
+            def right_trigger(self,value):self.state['rt']=value
+            def press_button(self,button):self.state['buttons'].add(button)
+            def update(self):self.reports.append(self.state)
+        names=('A','B','X','Y','LEFT_SHOULDER','RIGHT_SHOULDER','LEFT_THUMB','RIGHT_THUMB','BACK','START','DPAD_UP','DPAD_DOWN','DPAD_LEFT','DPAD_RIGHT')
+        enum=SimpleNamespace(**{'XUSB_GAMEPAD_'+n:n for n in names})
+        device=Device();pad=q.WindowsPad(SimpleNamespace(VX360Gamepad=lambda:device,XUSB_BUTTON=enum))
+        pad.write(q.map_sample(q.Sample(left_stick=(0.,1.),right_stick=(0.,-1.),left_trigger=1.,right_grip=1.,pressed=frozenset(('a','b','x','y','left_click')))))
+        self.assertEqual(device.state['left'],{'x_value':0,'y_value':32767})
+        self.assertEqual(device.state['right']['y_value'],-32767)
+        self.assertEqual(device.state['lt'],255);self.assertEqual(device.state['buttons'],{'A','B','X','Y','RIGHT_SHOULDER','LEFT_THUMB'})
+        pad.write(q.map_sample(q.Sample(left_stick=(-1.,1.),pressed=frozenset(('left_click','right_click','a','b')))))
+        self.assertEqual(device.state['buttons'],{'DPAD_LEFT','DPAD_UP','START','BACK'})
+        pad.close();self.assertIsNone(pad.device)
+        self.assertEqual(device.state['buttons'],set());self.assertEqual(device.state['lt'],0)
+        self.assertEqual(device.state['left'],{'x_value':0,'y_value':0})
+
+    def test_windows_runtime_and_scene(self):
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);cfg=base/'openvr';cfg.mkdir()
+            steam=base/'SteamVR';(steam/'bin/win64').mkdir(parents=True)
+            (steam/'bin/win64/vrclient_x64.dll').touch();(steam/'bin/win64/vrserver.exe').touch()
+            (cfg/'openvrpaths.vrpath').write_text(json.dumps({'runtime':[str(steam)]}))
+            xr=base/'steamxr_win64.json';xr.write_text(json.dumps({'runtime':{'name':'SteamVR'}}))
+            info=q.openvr_environment({'LOCALAPPDATA':str(base),'XR_RUNTIME_JSON':str(xr)},base,'win32')
+            self.assertEqual(info['family'],'steamvr');self.assertEqual(info['openxr'],'SteamVR')
+            self.assertTrue(q.is_elite_image('C:/Games/EliteDangerous64.exe'))
+            self.assertFalse(q.is_elite_image('C:/Games/EliteDangerous64.exe.bak'))
+
+    def test_probe_does_not_initialize_openvr(self):
+        from unittest.mock import patch
+        from io import StringIO
+        pad=SimpleNamespace(close=lambda:None)
+        with patch.object(q.sys,'platform','win32'),patch.object(q,'create_pad',return_value=pad),patch.object(q,'openvr_environment',return_value={}),patch.object(q,'environment_report',return_value='probe'),patch.object(q.signal,'signal') as sig,patch.object(q.time,'sleep',side_effect=lambda _:sig.call_args_list[0].args[1]()),patch.object(q.sys,'stdout',StringIO()):
+            self.assertEqual(q.main(['--probe']),0)
 if __name__=='__main__':unittest.main()
