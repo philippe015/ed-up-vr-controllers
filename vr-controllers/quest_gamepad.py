@@ -6,6 +6,7 @@ Install optional openvr and evdev dependencies only for the Linux bridge.
 import argparse
 from dataclasses import dataclass
 import math
+import json
 import os
 from pathlib import Path
 import signal
@@ -103,6 +104,56 @@ def scene_is_elite(pid,proc=Path('/proc')):
     except OSError:pass
     return False
 
+def bounded_json(path):
+    try:
+        with Path(path).open('rb') as f:raw=f.read(1024*1024+1)
+        if len(raw)>1024*1024:return {}
+        data=json.loads(raw.decode('utf-8-sig'))
+        return data if isinstance(data,dict) else {}
+    except (OSError,ValueError,TypeError):return {}
+
+def openvr_environment(env=None,home=None):
+    """Report the selected OpenVR runtime without loading or changing it."""
+    if env is None:env=os.environ
+    if home is None:home=Path.home()
+    config=Path(env.get('XDG_CONFIG_HOME') or Path(home)/'.config')
+    registry=Path(env.get('VR_PATHREG_OVERRIDE') or config/'openvr/openvrpaths.vrpath')
+    runtime=bounded_json(registry).get('runtime')
+    registered=runtime[0] if isinstance(runtime,list) and runtime and isinstance(runtime[0],str) else ''
+    override=env.get('VR_OVERRIDE','')
+    selected=override or registered
+    family='unknown'
+    if selected:
+        # A symlink can hide the actual compatibility runtime's name.
+        try:resolved=str(Path(selected).resolve())
+        except (OSError,RuntimeError,ValueError):resolved=selected
+        description=(selected+' '+resolved).casefold()
+        if 'xrizer' in description:family='xrizer'
+        elif 'opencomposite' in description or 'openovr' in description:family='opencomposite'
+        elif steamvr_directory(selected):family='steamvr'
+    manifest=Path(env.get('XR_RUNTIME_JSON') or config/'openxr/1/active_runtime.json')
+    xr=bounded_json(manifest).get('runtime')
+    xr=xr if isinstance(xr,dict) else {}
+    name=xr.get('name') or xr.get('library_path') or 'unknown'
+    return {'registry':str(registry),'registered':registered,'override':override,'selected':selected,
+            'family':family,'openxr_manifest':str(manifest),'openxr':str(name)}
+
+def steamvr_directory(path):
+    try:
+        root=Path(path).expanduser().resolve()
+        return (root.is_dir() and (root/'bin/linux64/vrclient.so').is_file()
+                and (root/'bin/linux64/vrserver').is_file())
+    except (OSError,RuntimeError,ValueError,TypeError):return False
+
+def environment_report(info):
+    return ('OpenVR registry: '+info['registry']+'\n'
+            'OpenVR registered runtime: '+(info['registered'] or 'not found')+'\n'
+            'VR_OVERRIDE: '+(info['override'] or 'not set')+'\n'
+            'Effective OpenVR: '+(info['selected'] or 'unknown')+' ['+info['family']+']\n'
+            'OpenXR manifest: '+info['openxr_manifest']+'\n'
+            'OpenXR runtime: '+info['openxr']+'\n'
+            '/dev/uinput writable: '+('yes' if os.access('/dev/uinput',os.W_OK) else 'no'))
+
 class SteamVRSource:
     """SteamVR Input overlay. No new OpenXR scene or game hooks."""
     def __init__(self,vr):
@@ -197,9 +248,23 @@ def main(argv=None):
     modes=parser.add_mutually_exclusive_group(required=True)
     modes.add_argument('--diagnose',action='store_true',help='No virtual gamepad, inspect mapped SteamVR actions')
     modes.add_argument('--run',action='store_true',help='Create a virtual Xbox-layout gamepad, only output in Elite VR scene')
+    modes.add_argument('--environment',action='store_true',help='Read runtime paths and uinput permission without initializing VR')
+    parser.add_argument('--steamvr-path',type=Path,help='Explicit SteamVR installation folder for this process only; use only with the game running through SteamVR')
     args=parser.parse_args(argv)
     if sys.platform!='linux':parser.error('The virtual gamepad bridge currently supports Linux/SteamVR only.')
+    if args.steamvr_path:
+        if not steamvr_directory(args.steamvr_path):parser.error('SteamVR installation folder invalid (vrclient.so/vrserver missing).')
+        os.environ['VR_OVERRIDE']=str(args.steamvr_path.expanduser().resolve())
+    info=openvr_environment()
+    print(environment_report(info),flush=True)
+    if args.environment:return 0
     if os.geteuid()==0:parser.error('Run as your normal desktop user, not root.')
+    if info['family'] in ('xrizer','opencomposite'):
+        print('Runtime incompatible / Incompatible runtime: '+info['family']+'. Ce pont utilise SteamVR Overlay, pas XRizer/OpenComposite. Aucun changement de configuration effectué. / This bridge requires native SteamVR Overlay. No configuration changed.',flush=True)
+        print('Utiliser SteamVR pour le jeu ET le pont, ou conserver WiVRn en attendant une intégration OpenXR native. / Use SteamVR for BOTH game and bridge, or keep WiVRn pending native OpenXR integration.',flush=True)
+        return 5
+    if args.run and not os.access('/dev/uinput',os.W_OK):
+        print('Accès uinput refusé / uinput permission denied. Check local-seat permissions; do not run as root.',flush=True);return 3
     try:
         import openvr
         if args.run:import evdev
@@ -244,7 +309,7 @@ def main(argv=None):
     except PermissionError as e:
         print('Accès uinput refusé / uinput permission denied:',e,'— use local-seat permission, never run bridge as root.',flush=True);return 3
     except Exception as e:
-        print('Pont interrompu / Bridge stopped:',str(e),flush=True);return 4
+        print('Pont interrompu / Bridge stopped:',type(e).__name__+':',str(e) or repr(e),flush=True);return 4
     finally:
         try:
             if pad:pad.close()

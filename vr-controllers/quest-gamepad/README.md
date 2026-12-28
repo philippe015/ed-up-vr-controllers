@@ -62,6 +62,39 @@ The diagnostic may temporarily capture the mapped VR actions via the overlay
 priority but emits no virtual input device. If inactive, report the names and
 controller type shown in the diagnostic.
 
+## XRizer / WiVRn diagnostic
+
+If the helper reports `Unsupported application type: Overlay`, it is using
+XRizer rather than native SteamVR. XRizer v0.6 rejects overlay initialization.
+The helper now checks the OpenVR registry and VR_OVERRIDE before loading VR;
+it refuses known incompatible XRizer/OpenComposite runtimes. This is a safe
+error message, not XRizer compatibility.
+
+Read-only runtime and permission check (no SteamVR session initialized):
+
+```bash
+python3 vr-controllers/quest_gamepad.py --environment
+```
+
+If you **choose to use native SteamVR** and both the headset and Elite are
+already connected to the same SteamVR session (not a separate WiVRn session),
+the helper can use a process-local runtime override. Example for a Steam
+library on an external disk (replace with your actual SteamVR directory):
+
+```bash
+.venv-quest/bin/python vr-controllers/quest_gamepad.py --diagnose --steamvr-path /path/to/SteamVR
+```
+
+The same `--steamvr-path` option can be supplied with `--run`. It validates
+the native SteamVR client/server files and sets VR_OVERRIDE only in the helper
+process. It does NOT modify the OpenVR registry, OpenXR manifest, WiVRn, Steam
+launch options or the game's runtime. The game must separately be launched in
+the same SteamVR session. Do not mix WiVRn/XRizer game and SteamVR bridge.
+
+If WiVRn/XRizer is your working VR setup, keep it; a different integration
+approach is required (for example, in-process OpenXR input). No native
+WiVRn/XRizer bridge has been implemented or tested here.
+
 ## Proposed mapping / Correspondance
 
 | Quest 3 | Virtual Xbox |

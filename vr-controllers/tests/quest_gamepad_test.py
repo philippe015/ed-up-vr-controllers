@@ -115,4 +115,29 @@ class QuestGamepadTests(unittest.TestCase):
         finally:source.close()
         self.assertTrue(overlay.destroyed);self.assertEqual(shutdown,[True])
 
+    def test_runtime_preflight_xrizer_and_explicit_steamvr(self):
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);cfg=base/'config'
+            registry=cfg/'openvr/openvrpaths.vrpath';registry.parent.mkdir(parents=True)
+            wivr=cfg/'openxr/1/active_runtime.json';wivr.parent.mkdir(parents=True)
+            xrizer=base/'xrizer';xrizer.mkdir()
+            registry.write_text(json.dumps({'runtime':[str(xrizer)]}))
+            wivr.write_text(json.dumps({'runtime':{'name':'WiVRn','library_path':'libopenxr_wivrn.so'}}))
+            info=q.openvr_environment({'XDG_CONFIG_HOME':str(cfg)},base)
+            self.assertEqual(info['family'],'xrizer');self.assertEqual(info['openxr'],'WiVRn')
+            steam=base/'SteamVR';(steam/'bin/linux64').mkdir(parents=True)
+            (steam/'bin/linux64/vrclient.so').touch()
+            self.assertFalse(q.steamvr_directory(steam))
+            (steam/'bin/linux64/vrserver').touch()
+            self.assertTrue(q.steamvr_directory(steam))
+            info=q.openvr_environment({'XDG_CONFIG_HOME':str(cfg),'VR_OVERRIDE':str(steam)},base)
+            self.assertEqual(info['family'],'steamvr');self.assertEqual(info['registered'],str(xrizer))
+            self.assertEqual(info['openxr'],'WiVRn');self.assertEqual(json.loads(registry.read_text())['runtime'],[str(xrizer)])
+    def test_openvr_registry_override_and_bad_json(self):
+        with tempfile.TemporaryDirectory() as d:
+            base=Path(d);registry=base/'override.vrpath';registry.write_text('{bad')
+            env={'VR_PATHREG_OVERRIDE':str(registry),'VR_OVERRIDE':'/opt/opencomposite'}
+            info=q.openvr_environment(env,base)
+            self.assertEqual(info['family'],'opencomposite');self.assertEqual(info['registered'],'')
+            self.assertEqual(info['registry'],str(registry))
 if __name__=='__main__':unittest.main()

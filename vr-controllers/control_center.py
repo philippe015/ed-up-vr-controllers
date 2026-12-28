@@ -481,6 +481,7 @@ def main():
    except subprocess.TimeoutExpired:
     if bridge_process is not None:bridge_process.kill();bridge_process.wait()
     append(t('Pont arrêté de force.','Bridge force-stopped.'))
+  ttk.Button(toolbar,text=t('Vérifier le runtime','Check runtime'),command=lambda:launch('--environment')).pack(side='left',padx=(0,8))
   ttk.Button(toolbar,text=t('Diagnostiquer','Diagnose'),command=lambda:launch('--diagnose')).pack(side='left')
   ttk.Button(toolbar,text=t('Activer la manette','Enable gamepad'),command=lambda:launch('--run')).pack(side='left',padx=8)
   ttk.Button(toolbar,text=t('Arrêter','Stop'),command=stop).pack(side='left')
