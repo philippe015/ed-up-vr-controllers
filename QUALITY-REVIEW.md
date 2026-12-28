@@ -5,7 +5,7 @@ Review date: 2026-11-27. Scope: recent controller, equipment gesture, Object Lab
 ## Verified baseline
 - Source af409e0bfc32df34f162361d5eb608f50e353a46: [Windows module and installer](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/45895233381), 13/13 CTest tests passed, silent install/uninstall passed, diagnostic ZIP produced.
 - [Integrated Windows proof](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/45895233293): both pinned upstream baseline and integrated jobs passed; raw test binaries staged. Upstream emitted compiler warnings, e.g. shadowing and narrowing; not a zero-warning build. No physical XR session verified. Raw DLL bundle is not a complete validated gameplay installer.
-- Stable diagnostic installer: [v0.9.14 ZIP](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/45895233381/artifacts/15153461970).
+- Historical diagnostic installer: [v0.9.14 CI run](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/45895233381); temporary ZIP has expired.
 
 ## Findings and changes in v0.9.15
 | Finding | Correction | Verification |
@@ -23,3 +23,7 @@ Review date: 2026-11-27. Scope: recent controller, equipment gesture, Object Lab
 4. Full Windows installer for game binaries requires package/dependency/license review, backup/rollback and installation test. The diagnostic installer is not that installer.
 5. Native Odyssey object physics and inventory interaction are not implemented; no game engine interface has been established.
 6. Static analysis/sanitizers, automated UI tests and physical performance measurements are not yet established. Upstream warnings remain outside the scope of this targeted change.
+
+## v0.9.20-preview — 2026-12-28
+
+Pinned upstream v0.25.2 (`40dd89d4fff007aeb9a28cf992b980acab7fe0a2`) / game build 337764. Verified integration script `--check` and application against the exact three upstream source files, 16 portable C++ tests (including new attachment lifecycle regression), eight Python configuration tests, and synthetic staging locally. CI: [portable Windows/Linux](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/52309450294), [diagnostic Windows module and installer](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/52309450223) and [PowerShell recovery fixtures](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/52309450450) passed. [Full integrated Windows build](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/52309450343) in progress; no real hardware validation. [Development PR](https://github.com/philippe015/ed-up-vr-controllers/pull/1).

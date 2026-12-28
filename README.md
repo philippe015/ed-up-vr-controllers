@@ -1,4 +1,4 @@
-# ED-UP VR Controllers — v0.9.15 Experimental
+# ED-UP VR Controllers — v0.9.20-preview (validation pending)
 
 **[SITE DE PRÉSENTATION — ODYSSEY AU SOL EN VR](https://philippe015.github.io/ed-up-vr-controllers/)** (GitHub Pages : activation requise si non configuré) · [Source HTML](https://github.com/philippe015/ed-up-vr-controllers/blob/main/docs/index.html)
 
@@ -6,20 +6,24 @@
 
 **Français** | [English — Full installation and user guide](README.en.md)
 
+## v0.9.20-preview — Compatibilité et stabilité
+
+Les sources v0.9.20 se trouvent sur la [branche de développement](https://github.com/philippe015/ed-up-vr-controllers/tree/feature/onfoot-vr-enhanced). Base ciblée : ED-UP officiel v0.25.2 / Elite Dangerous build 337764. Mise à jour de la compilation, correction du rattachement de session OpenXR et contrôle de compatibilité avant installation. Tests portables Windows/Linux, installateur de diagnostic et récupération sur dossiers fictifs : réussis. Compilation intégrée v0.9.20 [en cours](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/52309450343) ; essais casque en attente. Les preuves de compilation intégrée précédentes utilisaient une ancienne base. Manjaro/Proton/WiVRn non validé. [Suivi du développement](https://github.com/philippe015/ed-up-vr-controllers/pull/1).
+
 ## Installation automatique — outils de test Windows
 
-[![Télécharger Windows x64](https://img.shields.io/badge/TÉLÉCHARGER-WINDOWS%20x64-238636?style=for-the-badge&logo=windows)](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/45940805688/artifacts/15172224327)
+[![Télécharger Windows x64](https://img.shields.io/badge/TÉLÉCHARGER-WINDOWS%20x64-238636?style=for-the-badge&logo=windows)](https://github.com/philippe015/ed-up-vr-controllers/actions/workflows/windows-test-installer.yml?query=branch%3Afeature%2Fonfoot-vr-enhanced)
 
-**[TÉLÉCHARGER L'INSTALLATEUR DE TEST (ZIP)](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/45940805688/artifacts/15172224327)** — connexion GitHub requise, disponible jusqu'au 11 décembre 2026.
+**[SUIVRE LES COMPILATIONS DES OUTILS DE TEST](https://github.com/philippe015/ed-up-vr-controllers/actions/workflows/windows-test-installer.yml?query=branch%3Afeature%2Fonfoot-vr-enhanced)** — sélectionner une exécution réussie v0.9.20-preview et son artefact, s'il est disponible. Connexion GitHub parfois requise ; les artefacts expirent.
 
 [Accéder à la compilation de l'installateur de test](https://github.com/philippe015/ed-up-vr-controllers/actions/workflows/windows-test-installer.yml)
 
-Fichier disponible : `ED-UP-VR-Test-Setup-v0.9.15-x64.exe`. Assistant FR/EN, installation sans administrateur dans LocalAppData, raccourcis, visualiseur simulé, diagnostic OpenXR en lecture seule, panneau de configuration (Python 3.10+ requis) et désinstallation. Le workflow compile les outils, exécute CTest et vérifie installation/désinstallation avant publication de l'artefact. Compilation Windows et tests d'installation/désinstallation réussis le 26 novembre 2026. **Cet installateur ne modifie aucune DLL du jeu et ne permet pas à lui seul de jouer en VR avec les nouvelles commandes.** Le patch complet exige encore validation du build et du conditionnement.
+Nom du fichier produit par la [CI de diagnostic réussie](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/52309450223) : `ED-UP-VR-Test-Setup-v0.9.20-preview-x64.exe`. Assistant FR/EN, installation sans administrateur dans LocalAppData, raccourcis, visualiseur simulé, diagnostic OpenXR en lecture seule, panneau de configuration (Python 3.10+ requis) et désinstallation. Le workflow compile les outils, exécute CTest et vérifie installation/désinstallation avant publication de l'artefact. Compilation Windows et tests d'installation/désinstallation des outils réussis le 28 décembre 2026. **Cet installateur ne modifie aucune DLL du jeu et ne permet pas à lui seul de jouer en VR avec les nouvelles commandes.** Le patch complet exige encore validation du build et du conditionnement.
 
 ### Comment installer : double-cliquer sur le programme
 
-1. Télécharger le ZIP ci-dessus, puis faire **Extraire tout** dans Windows.
-2. Ouvrir le dossier extrait et double-cliquer sur `ED-UP-VR-Test-Setup-v0.9.15-x64.exe`. Vérifier la provenance et l'empreinte SHA-256 fournie avant exécution. L'installateur n'est pas signé ; Windows SmartScreen peut afficher un avertissement.
+1. Après validation et si le ZIP correspondant est disponible, le télécharger puis faire **Extraire tout** dans Windows.
+2. Ouvrir le dossier extrait et double-cliquer sur `ED-UP-VR-Test-Setup-v0.9.20-preview-x64.exe`. Vérifier la provenance et l'empreinte SHA-256 fournie avant exécution. L'installateur n'est pas signé ; Windows SmartScreen peut afficher un avertissement.
 3. Choisir **Français** ou **English** dans l'assistant.
 4. Lire et accepter l'information sur la portée expérimentale des outils. Suivre les étapes de l'assistant, choisir éventuellement le raccourci bureau et cliquer sur **Installer**.
 5. Les outils sont copiés automatiquement dans `%LOCALAPPDATA%\EDUP-VR-Test-Tools`, sans droits administrateur ni modification des DLL du jeu.
@@ -35,11 +39,11 @@ Fichier disponible : `ED-UP-VR-Test-Setup-v0.9.15-x64.exe`. Assistant FR/EN, ins
 
 Aucun téléchargement de dépendance ni lancement du jeu n'est effectué automatiquement par Setup. Les essais des nouvelles commandes dans Odyssey nécessitent encore le patch intégré complet. Le téléchargement des outils est gratuit.
 
-> Prototype non officiel. Aucun installateur complet validé disponible à ce jour. La compilation intégrale et les essais sur casque réel restent à confirmer.
+> Prototype non officiel. Aucun installateur complet v0.9.20 validé disponible à ce jour. La compilation intégrale et les essais sur casque réel restent à confirmer.
 
 **[ACCÉDER À LA COMPILATION ET AU FUTUR ZIP DE TEST WINDOWS](https://github.com/philippe015/ed-up-vr-controllers/actions/workflows/integrated-windows.yml?query=branch%3Afeature%2Fonfoot-vr-enhanced)**
 
-[Suivi de validation PR #1](https://github.com/philippe015/ed-up-vr-controllers/pull/1) · [Sources v0.9.9](https://github.com/philippe015/ed-up-vr-controllers/tree/feature/onfoot-vr-enhanced) · [Documentation technique](https://github.com/philippe015/ed-up-vr-controllers/blob/feature/onfoot-vr-enhanced/vr-controllers/README.md) · [Signaler un problème](https://github.com/philippe015/ed-up-vr-controllers/issues)
+[Suivi de validation PR #1](https://github.com/philippe015/ed-up-vr-controllers/pull/1) · [Sources Preview](https://github.com/philippe015/ed-up-vr-controllers/tree/feature/onfoot-vr-enhanced) · [Documentation technique](https://github.com/philippe015/ed-up-vr-controllers/blob/feature/onfoot-vr-enhanced/vr-controllers/README.md) · [Signaler un problème](https://github.com/philippe015/ed-up-vr-controllers/issues)
 
 ### Développement suivant — v0.9.10 : armes Odyssey
 
@@ -93,7 +97,7 @@ Le projet complète [ED Unofficial Patch](https://github.com/characterecho-sean/
 
 - PC Windows 11 64 bits, Elite Dangerous: Odyssey installé et fonctionnel.
 - Meta Quest 3, deux manettes Touch Plus, Quest Link USB ou Air Link opérationnel ; runtime OpenXR actif correspondant à la configuration Meta ou SteamVR utilisée.
-- Version intégrée d'ED-UP compilée à partir de la révision upstream épinglée `ba1de96c84fab3a6dde3f915d4a7fc9bb40adff1`. Ne pas mélanger les DLL de versions différentes.
+- Version intégrée d'ED-UP compilée à partir de la révision upstream épinglée `40dd89d4fff007aeb9a28cf992b980acab7fe0a2`. Ne pas mélanger les DLL de versions différentes.
 - Python 3.10+ avec Tkinter pour le panneau de configuration ; Git, Visual Studio 2022 (C++), CMake 3.20+ et Python 3.12 pour compiler.
 - Vérifier les règles d'utilisation de Frontier avant tout essai. Aucune approbation officielle ou garantie de compatibilité n'est revendiquée.
 
@@ -101,7 +105,7 @@ Le projet complète [ED Unofficial Patch](https://github.com/characterecho-sean/
 
 1. Ouvrir le lien de compilation en haut de cette page et sélectionner le workflow correspondant à la branche `feature/onfoot-vr-enhanced`.
 2. Vérifier que les tests portables, le module Windows, le build intégré et le build de référence ont réussi. Consulter aussi la PR #1.
-3. Si l'archive est disponible dans **Artifacts**, télécharger `ED-UP-VR-v0.9.9-Windows-x64-test-build`. Un compte GitHub connecté peut être nécessaire. Extraire dans un dossier de test séparé.
+3. Si l'archive est disponible dans **Artifacts**, télécharger `ED-UP-VR-v0.9.20-preview-Windows-x64-test-build`. Un compte GitHub connecté peut être nécessaire. Extraire dans un dossier de test séparé.
 4. Vérifier le contenu et les empreintes SHA-256. Depuis PowerShell dans le dossier extrait :
 
 ```powershell
@@ -114,7 +118,7 @@ Get-Content .\SHA256SUMS | ForEach-Object {
 }
 ```
 
-**Attention :** cet artefact contient des résultats de compilation, pas encore un installateur ni nécessairement toutes les dépendances redistribuables. Les sommes vérifient l'intégrité, pas l'authenticité d'une publication signée. Si le workflow échoue ou si les fichiers/empreintes manquent, arrêter ici. Ne pas télécharger l'ancien ZIP v0.9 en pensant obtenir la v0.9.9.
+**Attention :** cet artefact contient des résultats de compilation, pas encore un installateur ni nécessairement toutes les dépendances redistribuables. Les sommes vérifient l'intégrité, pas l'authenticité d'une publication signée. Si le workflow échoue ou si les fichiers/empreintes manquent, arrêter ici. Ne pas télécharger l'ancien ZIP v0.9 en pensant obtenir la v0.9.20-preview.
 
 ## 4. Installation du futur pack complet — procédure conditionnelle
 
@@ -261,7 +265,7 @@ Cloner les sources expérimentales, utiliser une copie isolée de l'upstream ép
 ```powershell
 git clone -b feature/onfoot-vr-enhanced https://github.com/philippe015/ed-up-vr-controllers.git contribution
 git clone https://github.com/characterecho-sean/ed-unofficial-patch.git upstream
-git -C upstream checkout --detach ba1de96c84fab3a6dde3f915d4a7fc9bb40adff1
+git -C upstream checkout --detach 40dd89d4fff007aeb9a28cf992b980acab7fe0a2
 python contribution/appliquer-integration.py upstream --check
 # Stopper si la commande précédente échoue.
 Copy-Item contribution/vr-controllers upstream/vr-controllers -Recurse
@@ -271,7 +275,7 @@ git -C upstream diff --check
 git -C upstream diff
 ```
 
-Compiler d'abord le module et exécuter CTest, puis installer les dépendances hash-pinnées et SDKs selon la [documentation upstream à la révision épinglée](https://github.com/characterecho-sean/ed-unofficial-patch/blob/ba1de96c84fab3a6dde3f915d4a7fc9bb40adff1/docs/building.md).
+Compiler d'abord le module et exécuter CTest, puis installer les dépendances hash-pinnées et SDKs selon la [documentation upstream à la révision épinglée](https://github.com/characterecho-sean/ed-unofficial-patch/blob/40dd89d4fff007aeb9a28cf992b980acab7fe0a2/docs/building.md).
 
 ```powershell
 cmake -S contribution/vr-controllers -B build-vr -A x64 "-DOPENXR_INCLUDE_DIR=$PWD/upstream/third_party/openxr/include"
