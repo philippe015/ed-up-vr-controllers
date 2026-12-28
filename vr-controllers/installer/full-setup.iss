@@ -1,7 +1,7 @@
 [Setup]
 AppId=EDUP-VR-Preview-Full-Philou
 AppName=ED-UP VR Experimental Patch Installer
-AppVersion=0.9.18-preview
+AppVersion=0.9.20-preview
 AppPublisher=Philou Cyberpunk
 DefaultDirName={localappdata}\EDUP-VR-Preview-Full
 DefaultGroupName=ED-UP VR Experimental Patch
@@ -9,7 +9,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=output
-OutputBaseFilename=ED-UP-VR-Full-Setup-v0.9.18-preview-x64
+OutputBaseFilename=ED-UP-VR-Full-Setup-v0.9.20-preview-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

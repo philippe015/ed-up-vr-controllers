@@ -1,21 +1,26 @@
-# ED-UP VR Controllers — v0.9 Stability+
+# ED-UP VR Controllers — v0.9.20-preview
 
-**By Philou Cyberpunk**
+**By Philou Cyberpunk | Experimental community contribution | Windows x64 / OpenXR**
 
-Experimental community contribution to [ED Unofficial Patch](https://github.com/characterecho-sean/ed-unofficial-patch), targeting on-foot VR gameplay in Elite Dangerous: Odyssey, Windows 11 x64, Meta Quest 3 and OpenXR.
+This development branch targets [official ED-UP v0.25.2](https://github.com/characterecho-sean/ed-unofficial-patch/releases/tag/v0.25.2), commit `40dd89d4fff007aeb9a28cf992b980acab7fe0a2`, Elite Dangerous build 337764. It is not the official ED-UP download or a stable VR release.
 
-## Source archive
+## Validation and downloads
 
-[Download ED-UP-VR-Controllers-v0.9-Stability.zip](https://github.com/user-attachments/files/35450529/ED-UP-VR-Controllers-v0.9-Stability.zip)
+- [Integrated Windows proof build](https://github.com/philippe015/ed-up-vr-controllers/actions/workflows/integrated-windows.yml?query=branch%3Afeature%2Fonfoot-vr-enhanced)
+- [Diagnostic test-tools installer workflow](https://github.com/philippe015/ed-up-vr-controllers/actions/workflows/windows-test-installer.yml?query=branch%3Afeature%2Fonfoot-vr-enhanced)
+- [Validation PR #1](https://github.com/philippe015/ed-up-vr-controllers/pull/1)
+- [Website / French and English documentation](https://philippe015.github.io/ed-up-vr-controllers/)
 
-The source archive is attached to [upstream proposal #272](https://github.com/characterecho-sean/ed-unofficial-patch/issues/272). It includes C++17 code, OpenXR controller actions, keyboard/mouse input bridge, virtual hands, experimental stereo overlay and visual laser pointer, haptics, French configuration interface, integration scripts, automated tests and Windows validation documentation. Browse the [source code and technical documentation](vr-controllers/README.md), [Windows validation plan](vr-controllers/VALIDATION-WINDOWS.md) and [MIT license](LICENSE).
+Open the latest successful run for the intended version and inspect the artifacts. GitHub sign-in may be required; CI artifacts are temporary. No approved public v0.9.20 installer or physical headset test is claimed. Diagnostic tools do not alter game DLLs. Do not install raw build outputs or mix versions.
 
-## Status
+## Changes
 
-Experimental prototype, not an installer or a stable VR release. Nine portable test suites were reported passing, including 20,000 simulated input samples. The standalone Windows x64 module and diagnostic viewer compiled successfully in [Windows CI](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/45779308991). A separate [integrated proof build](https://github.com/philippe015/ed-up-vr-controllers/actions/workflows/integrated-windows.yml) now applies the experimental patch to a pinned upstream revision (`ba1de96c84fab3a6dde3f915d4a7fc9bb40adff1`) and checks the complete native build. That gate and physical Quest 3 testing remain unvalidated. No stable release or installer is available. Independent 3D weapon/tool manipulation and direct terminal interactions are not implemented.
+- Updated pinned ED-UP source and synchronized preview package names.
+- Corrected session attachment for OpenXR session recreation; added portable regression tests.
+- Read-only game PE build preflight before installation, fail-closed on wrong build; recovery remains available after an update.
+- Windows installation and recovery fixtures test these gates.
+- The previous preview compiled on an older ED-UP revision. Physical Quest 3 and SteamVR testing, redistribution review, Linux/Proton/WiVRn and signing remain open.
 
-MIT-licensed source contribution. Technical feedback and collaboration are welcome. This is an unofficial contribution, not an official Frontier Developments project.
+[Technical documentation](vr-controllers/README.md) | [Windows validation plan](vr-controllers/VALIDATION-WINDOWS.md) | [Installer plan](vr-controllers/WINDOWS-RELEASE-PLAN.md) | [MIT license](LICENSE) | [Upstream proposal #272](https://github.com/characterecho-sean/ed-unofficial-patch/issues/272).
 
-## Collaboration
-
-Please see [the original contribution proposal](https://github.com/characterecho-sean/ed-unofficial-patch/issues/272) for discussion.
+Independent 3D manipulation of native Odyssey objects is not implemented. The input bridge maps deliberate controller actions to keyboard/mouse input; experimental visualization is not native game interaction.

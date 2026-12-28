@@ -6,7 +6,20 @@ $fixture=Join-Path $env:RUNNER_TEMP ('edup-fixture-'+[guid]::NewGuid().ToString(
 New-Item -ItemType Directory -Path (Join-Path $fixture 'Openvr/win64') -Force | Out-Null
 $exe=Join-Path $fixture 'EliteDangerous64.exe'
 $orig=Join-Path $fixture 'Openvr/win64/openvr_api.dll'
-Set-Content $exe 'fixture, not a real game'
+# A synthetic PE header; never an executable game or a distributable artifact.
+function WriteGameFixture([uint32]$stamp=0x6B2311B2,[uint32]$image=0x064DC000,[uint16]$machine=0x8664){
+ $bytes=New-Object byte[] 512
+ $stream=[IO.MemoryStream]::new($bytes)
+ $writer=[IO.BinaryWriter]::new($stream)
+ try{
+  $writer.Write([uint16]0x5A4D);$stream.Position=0x3C;$writer.Write([uint32]0x80)
+  $stream.Position=0x80;$writer.Write([uint32]0x00004550);$writer.Write($machine)
+  $stream.Position=0x88;$writer.Write($stamp);$stream.Position=0x94;$writer.Write([uint16]0xF0)
+  $stream.Position=0x98;$writer.Write([uint16]0x020B);$stream.Position=0xD0;$writer.Write($image)
+ }finally{$writer.Dispose()}
+ [IO.File]::WriteAllBytes($exe,$bytes)
+}
+WriteGameFixture
 Set-Content $orig 'fixture original runtime'
 $old=(Get-FileHash $orig).Hash
 function InvokePatch($mode,[bool]$success,[string]$entry=$script){
@@ -14,6 +27,18 @@ function InvokePatch($mode,[bool]$success,[string]$entry=$script){
  if(($LASTEXITCODE -eq 0) -ne $success){throw "Unexpected $mode exit $LASTEXITCODE"}
 }
 try{
+ # An incompatible or malformed game must fail before creating backup state or modifying files.
+ Set-Content -LiteralPath $exe 'not a PE'
+ InvokePatch Check $false
+ InvokePatch Install $false
+ WriteGameFixture -stamp 0x6B2311B1
+ InvokePatch Install $false
+ WriteGameFixture -image 0x064DC001
+ InvokePatch Check $false
+ WriteGameFixture -machine 0x014C
+ InvokePatch Check $false
+ if((Test-Path (Join-Path $fixture '.edup-vr-preview-backup')) -or (Get-FileHash $orig).Hash -ne $old){throw 'Build check modified fixture'}
+ WriteGameFixture
  InvokePatch Check $true
  if(Test-Path (Join-Path $fixture '.edup-vr-preview-backup')){throw 'Check writes state'}
  $conflict=Join-Path $fixture 'd3d11.dll'
@@ -46,7 +71,10 @@ try{
  }finally{[IO.File]::WriteAllBytes($conflict,$dllBytes)}
  $recovery=Join-Path $state 'install-patch.ps1'
  if(!(Test-Path (Join-Path $state 'Restaurer.cmd'))){throw 'Missing independent recovery shortcut'}
+ # A later game update must not prevent recovery.
+ WriteGameFixture -stamp 0x6B2311B3
  InvokePatch Restore $true $recovery
+ WriteGameFixture
  $saved=Join-Path $state ('user-settings/edup-vr-tools.ini.'+$customHash+'.bak')
  if((Get-FileHash $saved).Hash.ToLowerInvariant() -ne $customHash){throw 'Modified settings lost'}
  InvokePatch Restore $true $recovery
@@ -60,5 +88,5 @@ try{
  if((Get-FileHash $saved).Hash.ToLowerInvariant() -ne $customHash){throw 'Archive lost settings'}
  InvokePatch Restore $true
  if((Get-FileHash $orig).Hash -ne $old){throw 'Reinstall rollback failed'}
- Write-Host 'PASS: preflight, tampering, conflicts, preserved settings, independent recovery, repeat restore and reinstall.'
+ Write-Host 'PASS: incompatible/malformed PE, preflight, tampering, conflicts, preserved settings, independent recovery, repeat restore and reinstall.'
 }finally{Remove-Item -LiteralPath $fixture -Recurse -Force}

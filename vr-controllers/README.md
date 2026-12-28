@@ -1,3 +1,13 @@
+# v0.9.20-preview — Compatibility & Stability
+
+Target: upstream ED-UP v0.25.2 (commit 40dd89d4fff007aeb9a28cf992b980acab7fe0a2), Odyssey build 337764. The versioned CI builds baseline and integrated native Windows variants separately; the installers now use the same preview version. The game installer checks x64 PE identity before any copy and does not block recovery after a game update. This is a compatibility check, not authentication or live gameplay validation.
+
+Fixed an attachment lifecycle bug: releasing a session retains instance-owned actions; a subsequent session on the same instance can attach them again without creating another action set. A live session or a different instance is rejected; shutdown clears ownership. Input still requires neutral and manual activation.
+
+Windows and physical Quest 3/SteamVR validation are pending for this revision. Manjaro/Proton/WiVRn is a separate future validation target, not a supported release. No signed public release is claimed. [Build and installer status](https://github.com/philippe015/ed-up-vr-controllers/actions) · [Official base](https://github.com/characterecho-sean/ed-unofficial-patch/releases/tag/v0.25.2).
+
+---
+
 # v0.9.19 development — Menu render safety
 
 The radial and wrist menus now require a single-use receipt from the preceding successful stereo compose, matching the selected sector and no older than 100 ms. Both eyes must draw the full menu inside a conservative screen margin. Missing receipts, mismatched sectors, tracking loss and conflicting input inhibit confirmation until neutral. The receipt indicates successful draw submission, not proof of headset presentation or game-side action. Keep experimental menus disabled if invisible. Windows integration and physical headset validation are still required. Automatic repair is a separate roadmap item.

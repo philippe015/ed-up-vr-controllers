@@ -9,6 +9,7 @@
 #include "hands_channel.hpp"
 #include "vr_overlay.hpp"
 #include "object_lab.hpp"
+#include "session_attachment.hpp"
 #include <memory>
 #include <string>
 #include <stdexcept>
@@ -32,16 +33,20 @@ class HostOnFoot {
   if(overlayEnabled_){overlay_=out;overlayTime_=t;}
   if(handsEnabled_&&handsChannel_.write(out))handsPublished_=true;
  }
- InputCore core_;std::unique_ptr<WindowsBridge> bridge_;bool initialized_=false,attached_=false,mode_=false,f10WasDown_=true;
+ InputCore core_;std::unique_ptr<WindowsBridge> bridge_;SessionAttachment<XrInstance> session_;bool mode_=false,f10WasDown_=true;
  static bool foregroundGame(){DWORD pid=0;auto w=GetForegroundWindow();if(!w)return false;GetWindowThreadProcessId(w,&pid);return pid==GetCurrentProcessId();}
 public:
  static bool requested(){wchar_t v[4]{};return GetEnvironmentVariableW(L"EDUP_VR_ONFOOT",v,4)==1&&v[0]==L'1';}
  void attach(XrInstance instance,PFN_xrGetInstanceProcAddr get,XrSession session,bool plus){
-  if(!requested()||initialized_)return;
-  if(core_.initialize(instance,get,plus)!=XR_SUCCESS)return;
-  initialized_=true;
+  const auto plan=session_.plan(requested(),instance,session!=XR_NULL_HANDLE);
+  if(plan==AttachPlan::Reject)return;
+  if(plan==AttachPlan::Initialize){
+   if(core_.initialize(instance,get,plus)!=XR_SUCCESS)return;
+   session_.initialized(instance);
+  }
+  suspend();
   if(core_.attach(session)!=XR_SUCCESS)return;
-  attached_=true;
+  session_.sessionAttached();
   try{
    wchar_t exe[32768]{};const DWORD n=GetModuleFileNameW(nullptr,exe,32768);
    if(!n||n>=32768)throw std::runtime_error("game path unavailable");
@@ -58,7 +63,7 @@ public:
  }
  void suspend(){clearHands();mode_=false;f10WasDown_=true;core_.neutralize();if(bridge_)bridge_->stop();}
  void frame(bool eligible,bool focused,XrSpace base,XrTime t,XrSpace view){
-  if(!bridge_||!attached_)return;
+  if(!bridge_||!session_.attached)return;
   if(!eligible||!focused||!foregroundGame()){suspend();return;}
   const bool down=(GetAsyncKeyState(VK_F10)&0x8000)!=0;
   if(down&&!f10WasDown_){menuReceipt_={};mode_=!mode_;core_.neutralize();bridge_->submit(Sample{});}
@@ -90,8 +95,8 @@ public:
   menuReceipt_={};
   if(success&&snapshot==&overlay_&&overlayTime_==t&&snapshot->radialVisible==1&&draw.eyes==3&&snapshot->radialIndex>=0&&snapshot->radialIndex<8){draw.frame=t;draw.tick=snapshot->tick;draw.sector=snapshot->radialIndex;menuReceipt_=draw;}
  }
- void releaseSession(){suspend();handsChannel_.close();handsEnabled_=false;overlayEnabled_=false;laserEnabled_=false;hapticsEnabled_=false;labEnabled_=false;wristEnabled_=false;needsHead_=false;handsPublished_=false;bridge_.reset();if(initialized_)core_.releaseSession();attached_=false;}
- void shutdown(){if(initialized_)core_.shutdown();initialized_=false;attached_=false;}
+ void releaseSession(){suspend();handsChannel_.close();handsEnabled_=false;overlayEnabled_=false;laserEnabled_=false;hapticsEnabled_=false;labEnabled_=false;wristEnabled_=false;needsHead_=false;handsPublished_=false;bridge_.reset();if(session_.owner)core_.releaseSession();session_.sessionReleased();}
+ void shutdown(){releaseSession();if(session_.owner)core_.shutdown();session_.shutdown();}
 };
 }
 #endif

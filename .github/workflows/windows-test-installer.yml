@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: characterecho-sean/ed-unofficial-patch
-          ref: ba1de96c84fab3a6dde3f915d4a7fc9bb40adff1
+          ref: 40dd89d4fff007aeb9a28cf992b980acab7fe0a2
           path: pinned-openxr
           sparse-checkout: third_party/openxr/include
           persist-credentials: false
@@ -73,7 +73,7 @@ jobs:
       - name: Verify silent install and uninstall in isolated runner directory
         run: |
           $ErrorActionPreference = 'Stop'
-          $setup = (Resolve-Path 'vr-controllers/installer/output/ED-UP-VR-Test-Setup-v0.9.17-x64.exe').Path
+          $setup = (Resolve-Path 'vr-controllers/installer/output/ED-UP-VR-Test-Setup-v0.9.20-preview-x64.exe').Path
           $target = Join-Path $env:RUNNER_TEMP 'EDUP-VR-Test-Tools'
           if (Test-Path -LiteralPath $target) { throw 'Test directory already exists' }
           $p = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=english',('/DIR="' + $target + '"'),('/LOG="' + $env:RUNNER_TEMP + '\edup-setup.log"')) -Wait -PassThru
@@ -92,12 +92,12 @@ jobs:
       - name: Upload validated diagnostic installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ED-UP-VR-Test-Setup-v0.9.17-x64
+          name: ED-UP-VR-Test-Setup-v0.9.20-preview-x64
           path: |
-            vr-controllers/installer/output/ED-UP-VR-Test-Setup-v0.9.17-x64.exe
+            vr-controllers/installer/output/ED-UP-VR-Test-Setup-v0.9.20-preview-x64.exe
             vr-controllers/installer/output/SHA256SUMS
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
       - name: Upload test logs
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,3 +1,9 @@
+# v0.9.20-preview — Compatibility gate
+
+The new build pins ED-UP v0.25.2 and the full installer rejects other PE identities than Odyssey build 337764. Windows CI includes unsupported/malformed executable fixtures and restoration after a simulated update. The public release gate remains: successful Windows tests, reviewed package/licences, real headset and game validation; never publish unverified DLLs to an official updater.
+
+---
+
 # v0.9.18-preview — Full Windows VR-only installer
 
 Implemented offline staging from upstream's validated native archive, with a clean local integration commit and exact local version tag, mandatory package.bat receipt verification, allowlisted VR payload and licence notices, per-file SHA256, French/English Inno Setup wrapper, explicit game folder selection and reversible OpenVR backup. The PowerShell installer refuses existing mods and modified installed files rather than merging or overwriting them. No upstream updater, flat mode or EDHM payload.

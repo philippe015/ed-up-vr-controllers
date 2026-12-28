@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: characterecho-sean/ed-unofficial-patch
+          ref: 40dd89d4fff007aeb9a28cf992b980acab7fe0a2
           path: ed-up-upstream
       - name: Check upstream integration anchors
         run: python appliquer-integration.py ed-up-upstream --check

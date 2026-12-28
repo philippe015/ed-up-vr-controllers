@@ -1,4 +1,6 @@
-# ED-UP VR — Installation complète expérimentale (VR uniquement)
+# ED-UP VR — Installation complète expérimentale v0.9.20-preview (VR uniquement)
+
+Base ciblée : ED-UP officiel v0.25.2, Elite Dangerous build 337764. Le contrôle avant copie lit uniquement les en-têtes PE x64 (stamp 0x6B2311B2, SizeOfImage 0x064DC000) et refuse les autres versions. Il ne valide ni l’authenticité du jeu ni le fonctionnement en VR. Une restauration reste possible après une mise à jour du jeu. Ne pas installer sur une version inconnue.
 
 Windows x64, installation locale hors ligne, sans mise à jour automatique du projet d'origine. Fermer Elite Dangerous et son lanceur. Extraire tout le paquet, vérifier SHA256SUMS et exécuter Installer.cmd. Sélectionner le dossier contenant EliteDangerous64.exe (pas le dossier Steam racine). Le programme vérifie chaque fichier, refuse les mods et installations déjà présents et sauvegarde OpenVR dans .edup-vr-preview-backup et openvr_api_orig.dll. Ne pas lancer le jeu pendant l'opération. Droits d'écriture requis : aucun contournement des permissions. Le script utilise ExecutionPolicy Bypass uniquement pour son processus PowerShell, sans modifier la politique système.
 
