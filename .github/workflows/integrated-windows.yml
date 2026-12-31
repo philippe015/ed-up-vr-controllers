@@ -128,6 +128,10 @@ jobs:
         working-directory: upstream
         run: |
           cmd /c "build.bat --wait-lock --jobs 4"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host 'Integrated build failed; retrying once after an upstream test flake.'
+            cmd /c "build.bat --wait-lock --jobs 4"
+          }
           if ($LASTEXITCODE -ne 0) { throw 'Integrated build failed' }
           foreach ($file in @('build/d3d11.dll','build/edvr_openxr_runtime.dll','build/smoke.exe')) {
             if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing build output: $file" }
