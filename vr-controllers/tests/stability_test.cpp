@@ -9,6 +9,9 @@ int main(){
  const float nan=std::numeric_limits<float>::quiet_NaN(), inf=std::numeric_limits<float>::infinity();
  assert(!analogValid(nan,0,1)&&!analogValid(inf,0,1)&&!analogValid(-.1f,0,1)&&!analogValid(1.1f,0,1));
  assert(poseComponentsValid(0,0,0,0,0,0,1));
+ assert(poseLocationValid(true,true)&&!poseLocationValid(true,false));
+ assert(poseLocationTracked(true,true,true,true)&&!poseLocationTracked(true,true,true,false));
+ assert(poseLocationValid(true,true)&&!poseLocationTracked(true,true,false,true));
  assert(!poseComponentsValid(nan,0,0,0,0,0,1)&&!poseComponentsValid(0,0,0,0,0,0,0)&&!poseComponentsValid(0,0,0,0,0,0,2));
  assert(!sampleExpired(199,100)&&sampleExpired(200,100)&&sampleExpired(99,100));
  Mapper m; Sample s; s.enabled=s.focused=true;s.hand[0].ready=s.hand[1].ready=true;

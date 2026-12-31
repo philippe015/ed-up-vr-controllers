@@ -3,6 +3,9 @@ on:
   push:
     branches: [feature/onfoot-vr-enhanced]
     paths: ['vr-controllers/quest*', 'vr-controllers/quest-gamepad/**', '.github/workflows/quest-portable.yml']
+  pull_request:
+    branches: [main, feature/onfoot-vr-enhanced]
+    paths: ['vr-controllers/quest*', 'vr-controllers/quest-gamepad/**', '.github/workflows/quest-portable.yml']
   workflow_dispatch:
 permissions:
   contents: read

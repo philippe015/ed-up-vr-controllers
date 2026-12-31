@@ -50,6 +50,8 @@ def main():
     shutil.copyfile(a.module/"edup-vr-tools.ini",payload/"edup-vr-tools.ini")
     shutil.copyfile(a.module/"LICENSE",payload/"EDUP-VR-Notices/VR-LICENSE.txt")
     shutil.copyfile(a.module/"README.md",a.output/"VR-README.md")
+    readme=a.module.parent/"README.md"
+    if readme.is_file():shutil.copyfile(readme,a.output/"INSTALLER-LIREMOI.md")
     shutil.copyfile(a.provenance,a.output/"build-provenance.txt")
     files=[{"path":p.relative_to(payload).as_posix(),"sha256":sha(p)} for p in sorted(payload.rglob("*")) if p.is_file()]
     (a.output/"manifest.json").write_text(json.dumps({"schema":1,"files":files},indent=2),encoding="ascii")

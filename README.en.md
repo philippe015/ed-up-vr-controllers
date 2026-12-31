@@ -6,6 +6,16 @@
 
 [Français](README.md) | **English**
 
+## Quest 3 install and test
+
+Download the Windows installer artifact `ED-UP-VR-Full-Setup-v0.9.20-preview-x64` from this branch CI, run it, and select the folder that contains `EliteDangerous64.exe`. No environment variable is required. Use Meta OpenXR for Quest Link/Air Link, or SteamVR OpenXR if that is the active runtime. Start Elite in VR, click the game window, and leave both controllers idle so they arm automatically. F10 toggles the module. Test menus, ship, SRV, then on-foot. The log file is `%LOCALAPPDATA%\EDUP-VR\edup-vr-controllers.log`.
+
+## Controller fix — detection, tracking and bindings
+
+Controllers could stay silent for several combined reasons: the OpenXR 1.1 Quest 3 profile is `/interaction_profiles/meta/touch_plus_controller`, while the module only suggested the older `touch_controller_plus` path; buttons were blocked whenever a pose was not marked TRACKED; only Touch, Index and Simple were declared; and the module required `EDUP_VR_ONFOOT=1` even when an INI was present. The Quest launcher read SteamVR as an overlay, which is often inactive while Elite has focus, and it generated a WASD profile that does not match an AZERTY keyboard.
+
+This revision suggests Quest/Touch profiles (including both Touch Plus names), Index, Reverb/WMR, Vive, Cosmos, Focus 3 and Pico; accepts a valid pose even after tracking loss; lets buttons, triggers, grips and sticks work without a perfect 6DoF pose; enables the module through `[Core] Enabled=1` in `edup-vr-tools.ini`; and fixes the Quest launcher (SteamVR background application, AZERTY/QWERTY profile). F10 is still required on foot. Real Windows PC + headset testing is still required.
+
 ## v0.9.20-preview — Compatibility & Stability
 
 v0.9.20 source is on the [development branch](https://github.com/philippe015/ed-up-vr-controllers/tree/feature/onfoot-vr-enhanced). Target: official ED-UP v0.25.2 / Elite Dangerous build 337764. Updated compilation base, session recreation fix and game-build preflight; portable Windows/Linux tests, diagnostic installer and synthetic recovery tests passed. Full integrated v0.9.20 build [in progress](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/52309450343); physical headset validation pending. Earlier integrated Windows proof builds used an older base. Manjaro/Proton/WiVRn is not validated. [Development changes](https://github.com/philippe015/ed-up-vr-controllers/pull/1).
@@ -200,13 +210,20 @@ Enable TwoHandEnabled=1 and Enabled=1. Starting from neutral, hold the dominant 
 
 ## 7. Enable and disable the module
 
-In PowerShell, before launching the game through its normal launcher:
+Copy `edup-vr-tools.ini` next to `EliteDangerous64.exe` with:
+
+```ini
+[Core]
+Enabled=1
+```
+
+Or, in PowerShell, before launching the game through its normal launcher:
 
 ```powershell
 $env:EDUP_VR_ONFOOT = '1'
 ```
 
-The actual game process must inherit this environment variable. Fully close the launcher/Steam and restart it from the same environment if needed. Do not launch the game executable directly to bypass authentication or the normal launcher. Visual settings come from the INI file; legacy environment variables EDUP_VR_HANDS, EDUP_VR_OVERLAY, EDUP_VR_LASER and EDUP_VR_HAPTICS override them when explicitly set to 0 or 1.
+`EDUP_VR_ONFOOT=0` disables the module even if the INI is 1. The actual game process must inherit this environment variable. Fully close the launcher/Steam and restart it from the same environment if needed. Do not launch the game executable directly to bypass authentication or the normal launcher. Visual settings come from the INI file; legacy environment variables EDUP_VR_HANDS, EDUP_VR_OVERLAY, EDUP_VR_LASER and EDUP_VR_HAPTICS override them when explicitly set to 0 or 1.
 
 Once on foot, with the game focused and both controllers neutral, press **F10** on the keyboard. F10 also disables the mode. After losing focus or on-foot context, deliberately reactivate when appropriate. This module is not intended for piloting ships or SRVs.
 
@@ -254,7 +271,7 @@ Close the game and launcher. Remove EDUP_VR_ONFOOT from the launch environment, 
 
 | Symptom | Check |
 |---|---|
-| No input | Runtime, both controllers tracked, on-foot context, focus, F10, inherited environment variable and game bindings |
+| No input | OpenXR runtime, `[Core] Enabled=1` or `EDUP_VR_ONFOOT=1`, both controllers idle, on-foot context, focus, F10, and matching game bindings |
 | Wrong tool | Physical scan codes, duplicate bindings, in-game bindings and return to neutral |
 | Unstable camera | Disable MotionAim, TwoHandEnabled and SnapMode; reduce sensitivity |
 | Empty viewer | Hands=1, correct PID, active XR session, game focused, matching viewer version |
@@ -278,6 +295,17 @@ git -C upstream diff
 ```
 
 Build the standalone module and run CTest, then install hash-pinned dependencies and SDKs according to the [pinned upstream build documentation](https://github.com/characterecho-sean/ed-unofficial-patch/blob/40dd89d4fff007aeb9a28cf992b980acab7fe0a2/docs/building.md).
+
+Portable tests without a headset (Linux or Windows):
+
+```powershell
+cmake -S contribution/vr-controllers -B build-vr-policy -DEDUP_POLICY_ONLY=ON
+cmake --build build-vr-policy --config Release
+ctest --test-dir build-vr-policy -C Release --output-on-failure
+python contribution/vr-controllers/tests/quest_auto_test.py
+python contribution/vr-controllers/tests/quest_profile_test.py
+```
+
 
 ```powershell
 cmake -S contribution/vr-controllers -B build-vr -A x64 "-DOPENXR_INCLUDE_DIR=$PWD/upstream/third_party/openxr/include"

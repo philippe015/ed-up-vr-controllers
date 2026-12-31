@@ -19,6 +19,16 @@ class TestProfile(unittest.TestCase):
         self.assertEqual(root.get('PresetName'),p.NAME)
         self.assertEqual(root.find('HumanoidForwardButton/Primary').get('Key'),'Key_W')
         self.assertEqual(root.find('HumanoidPrimaryFireButton/Primary').get('Key'),'Mouse_1')
+    def test_azerty_keys(self):
+        keys=p.keys_for('azerty')
+        self.assertEqual(keys['ForwardButton'],'Z')
+        self.assertEqual(keys['StrafeLeftButton'],'Q')
+        self.assertEqual(keys['SwitchWeapon'],'A')
+        root=p.ET.fromstring(self.xml)
+        built=p.build(root,'azerty')
+        parsed=p.ET.fromstring(built)
+        self.assertEqual(parsed.find('HumanoidForwardButton/Primary').get('Key'),'Key_Z')
+        self.assertEqual(parsed.find('HumanoidSwitchWeapon/Primary').get('Key'),'Key_A')
         p.restore(self.d);self.assertEqual(self.start.read_bytes(),self.raw)
     def test_bad_profile(self):
         self.source.write_text('<Root/>')
