@@ -109,6 +109,12 @@ XrResult InputCore::poll(bool focused,XrSpace base,XrTime time){
  }
  snapshot_=next;return XR_SUCCESS;
 }
+bool InputCore::profilePath(unsigned hand,char* out,uint32_t size) const {
+ if(hand>=2||!out||!size)return false;
+ out[0]=0;
+ if(!PathToString_||snapshot_[hand].profile==XR_NULL_PATH)return false;
+ uint32_t n=0;return PathToString_(instance_,snapshot_[hand].profile,size,&n,out)==XR_SUCCESS;
+}
 bool InputCore::locateHead(XrSpace view,XrSpace base,XrTime time,XrPosef& pose) const {
  if(!attached_||!LocateSpace_||!view||!base)return false;
  XrSpaceLocation l{XR_TYPE_SPACE_LOCATION};if(LocateSpace_(view,base,time,&l)!=XR_SUCCESS||(l.locationFlags&validFlags)!=validFlags||!validPose(l.pose))return false;pose=l.pose;return true;

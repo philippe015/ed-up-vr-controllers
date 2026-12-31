@@ -23,6 +23,7 @@ public:
  XrResult pulse(unsigned hand, float strength);
  bool locateHead(XrSpace view, XrSpace base, XrTime time, XrPosef& pose) const;
  const std::array<Hand,2>& hands() const noexcept {return snapshot_;}
+ bool profilePath(unsigned hand,char* out,uint32_t size) const;
  XrActionSet actionSet() const noexcept {return set_;}
  void neutralize() noexcept;
  void releaseSession(); // call before xrDestroySession
@@ -36,7 +37,7 @@ private:
  std::array<std::array<XrSpace,2>,2> spaces_{};
  std::array<Hand,2> snapshot_{}; std::array<Gate,2> gates_{};
  bool attached_=false;
-#define EDUP_XR_FUNCS(X) X(StringToPath) X(CreateActionSet) X(DestroyActionSet) X(CreateAction) X(SuggestInteractionProfileBindings) X(AttachSessionActionSets) X(CreateActionSpace) X(DestroySpace) X(SyncActions) X(GetActionStateFloat) X(GetActionStateVector2f) X(GetActionStateBoolean) X(GetActionStatePose) X(LocateSpace) X(GetCurrentInteractionProfile) X(ApplyHapticFeedback) X(StopHapticFeedback)
+#define EDUP_XR_FUNCS(X) X(StringToPath) X(PathToString) X(CreateActionSet) X(DestroyActionSet) X(CreateAction) X(SuggestInteractionProfileBindings) X(AttachSessionActionSets) X(CreateActionSpace) X(DestroySpace) X(SyncActions) X(GetActionStateFloat) X(GetActionStateVector2f) X(GetActionStateBoolean) X(GetActionStatePose) X(LocateSpace) X(GetCurrentInteractionProfile) X(ApplyHapticFeedback) X(StopHapticFeedback)
 #define DECL(n) PFN_xr##n n##_=nullptr;
  EDUP_XR_FUNCS(DECL)
 #undef DECL

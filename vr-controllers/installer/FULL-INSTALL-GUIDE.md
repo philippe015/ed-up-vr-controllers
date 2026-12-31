@@ -4,7 +4,7 @@ Base ciblée : ED-UP officiel v0.25.2, Elite Dangerous build 337764. Le contrôl
 
 Windows x64, installation locale hors ligne, sans mise à jour automatique du projet d'origine. Fermer Elite Dangerous et son lanceur. Extraire tout le paquet, vérifier SHA256SUMS et exécuter Installer.cmd. Sélectionner le dossier contenant EliteDangerous64.exe (pas le dossier Steam racine). Le programme vérifie chaque fichier, refuse les mods et installations déjà présents et sauvegarde OpenVR dans .edup-vr-preview-backup et openvr_api_orig.dll. Ne pas lancer le jeu pendant l'opération. Droits d'écriture requis : aucun contournement des permissions. Le script utilise ExecutionPolicy Bypass uniquement pour son processus PowerShell, sans modifier la politique système.
 
-Pour activer les commandes à pied, copier `edup-vr-tools.ini` à côté de `EliteDangerous64.exe` avec `[Core] Enabled=1`, ou définir `EDUP_VR_ONFOOT=1`. `EDUP_VR_ONFOOT=0` désactive le module. Redémarrer complètement Steam / le lanceur avant de démarrer le jeu. À pied, jeu au premier plan, manettes au repos, appuyer sur F10. Réglages dans edup-vr-tools.ini. Ne pas utiliser un menu VR invisible. Le runtime OpenXR est celui configuré dans Windows.
+Après installation, aucune variable d’environnement n’est requise. `edup-vr-tools.ini` est copié à côté du jeu avec le module activé. Lancer Elite en VR, cliquer dans la fenêtre, laisser les deux manettes au repos. Les commandes s’arment toutes seules en menu, vaisseau, SRV et à pied. F10 coupe ou réarme. `EDUP_VR_ONFOOT=0` désactive le module. Journal : `%LOCALAPPDATA%\EDUP-VR\edup-vr-controllers.log`. Le runtime OpenXR est celui configuré dans Windows.
 
 ## Installation guidée
 

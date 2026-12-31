@@ -6,6 +6,10 @@
 
 [Français](README.md) | **English**
 
+## Quest 3 install and test
+
+Download the Windows installer artifact `ED-UP-VR-Full-Setup-v0.9.20-preview-x64` from this branch CI, run it, and select the folder that contains `EliteDangerous64.exe`. No environment variable is required. Use Meta OpenXR for Quest Link/Air Link, or SteamVR OpenXR if that is the active runtime. Start Elite in VR, click the game window, and leave both controllers idle so they arm automatically. F10 toggles the module. Test menus, ship, SRV, then on-foot. The log file is `%LOCALAPPDATA%\EDUP-VR\edup-vr-controllers.log`.
+
 ## Controller fix — detection, tracking and bindings
 
 Controllers could stay silent for several combined reasons: the OpenXR 1.1 Quest 3 profile is `/interaction_profiles/meta/touch_plus_controller`, while the module only suggested the older `touch_controller_plus` path; buttons were blocked whenever a pose was not marked TRACKED; only Touch, Index and Simple were declared; and the module required `EDUP_VR_ONFOOT=1` even when an INI was present. The Quest launcher read SteamVR as an overlay, which is often inactive while Elite has focus, and it generated a WASD profile that does not match an AZERTY keyboard.

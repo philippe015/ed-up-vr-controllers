@@ -10,9 +10,12 @@
 #include "vr_overlay.hpp"
 #include "object_lab.hpp"
 #include "session_attachment.hpp"
+#include "play_context.hpp"
+#include "vr_log.hpp"
 #include <memory>
 #include <string>
 #include <stdexcept>
+#include <cstdio>
 namespace edup::vrinput::foot {
 // Optional integration with ED-UP's existing owner thread. No new XR session.
 class HostOnFoot {
@@ -33,59 +36,70 @@ class HostOnFoot {
   if(overlayEnabled_){overlay_=out;overlayTime_=t;}
   if(handsEnabled_&&handsChannel_.write(out))handsPublished_=true;
  }
- InputCore core_;std::unique_ptr<WindowsBridge> bridge_;SessionAttachment<XrInstance> session_;bool mode_=false,f10WasDown_=true;
+ InputCore core_;std::unique_ptr<WindowsBridge> bridge_;SessionAttachment<XrInstance> session_;bool mode_=false,f10WasDown_=true,requireF10_=false;PlayMode play_=PlayMode::None;VrLog log_;
  static bool foregroundGame(){DWORD pid=0;auto w=GetForegroundWindow();if(!w)return false;GetWindowThreadProcessId(w,&pid);return pid==GetCurrentProcessId();}
+ static std::wstring gameIniPath(){
+  wchar_t exe[32768]{};const DWORD n=GetModuleFileNameW(nullptr,exe,32768);
+  if(!n||n>=32768)return {};
+  std::wstring path(exe,n);const auto sep=path.find_last_of(L"\\/");
+  if(sep==std::wstring::npos)return {};
+  path.resize(sep+1);path+=L"edup-vr-tools.ini";return path;
+ }
 public:
  static bool requested(){
   wchar_t v[8]{};const DWORD n=GetEnvironmentVariableW(L"EDUP_VR_ONFOOT",v,8);
-  if(n==1&&v[0]==L'1')return true;
   if(n==1&&v[0]==L'0')return false;
-  wchar_t exe[32768]{};const DWORD len=GetModuleFileNameW(nullptr,exe,32768);
-  if(!len||len>=32768)return false;
-  std::wstring path(exe,len);const auto sep=path.find_last_of(L"\\/");
-  if(sep==std::wstring::npos)return false;
-  path.resize(sep+1);path+=L"edup-vr-tools.ini";
+  if(n==1&&v[0]==L'1')return true;
+  const auto path=gameIniPath();
+  if(path.empty())return true;
   return loadCoreEnabled(path.c_str());
  }
  void attach(XrInstance instance,PFN_xrGetInstanceProcAddr get,XrSession session,bool plus){
   const auto plan=session_.plan(requested(),instance,session!=XR_NULL_HANDLE);
   if(plan==AttachPlan::Reject)return;
+  log_.open();
   if(plan==AttachPlan::Initialize){
    const auto initialized=core_.initialize(instance,get,plus);
-   if(initialized!=XR_SUCCESS){OutputDebugStringW(L"ED-UP VR OnFoot: OpenXR action initialization failed; controllers disabled.\n");return;}
+   if(initialized!=XR_SUCCESS){log_.write("OpenXR action initialization failed");OutputDebugStringW(L"ED-UP VR: OpenXR action initialization failed; controllers disabled.\n");return;}
    session_.initialized(instance);
   }
   suspend();
   const auto attached=core_.attach(session);
-  if(attached!=XR_SUCCESS){OutputDebugStringW(L"ED-UP VR OnFoot: OpenXR action attach failed; controllers disabled.\n");return;}
+  if(attached!=XR_SUCCESS){log_.write("OpenXR action attach failed");OutputDebugStringW(L"ED-UP VR: OpenXR action attach failed; controllers disabled.\n");return;}
   session_.sessionAttached();
-  OutputDebugStringW(L"ED-UP VR OnFoot: action set attached. Press F10 on foot after both controllers are idle.\n");
+  log_.write("action set attached; module enabled by default");
+  OutputDebugStringW(L"ED-UP VR: action set attached. Controllers arm automatically after both hands are idle.\n");
   try{
-   wchar_t exe[32768]{};const DWORD n=GetModuleFileNameW(nullptr,exe,32768);
-   if(!n||n>=32768)throw std::runtime_error("game path unavailable");
-   std::wstring path(exe,n);const auto sep=path.find_last_of(L"\\/");
-   if(sep==std::wstring::npos)throw std::runtime_error("game directory unavailable");
-   path.resize(sep+1);path+=L"edup-vr-tools.ini";
+   const auto path=gameIniPath();
+   if(path.empty())throw std::runtime_error("game directory unavailable");
+   requireF10_=loadRequireF10(path.c_str());
    const auto visual=loadVisualSettings(path.c_str());
    const auto settings=loadAimSettings(path.c_str());leftHanded_=settings.leftHanded;wristEnabled_=settings.wristMenu;
    bridge_=std::make_unique<WindowsBridge>(GetCurrentProcessId(),loadToolBindings(path.c_str()),settings);
+   bridge_->setVehicleBindings(loadVehicleBindings(path.c_str()));
+   mode_=!requireF10_;
    if(visual.hands)handsEnabled_=handsChannel_.open(GetCurrentProcessId(),true);
    labEnabled_=visual.objectLab;overlayEnabled_=visual.overlay||labEnabled_||settings.radialMenu||wristEnabled_;laserEnabled_=visual.laser;hapticsEnabled_=visual.haptics;hapticStrength_=visual.hapticStrength;
    needsHead_=handsEnabled_||overlayEnabled_||settings.equipmentGestures;
-  }catch(...){bridge_.reset();OutputDebugStringW(L"ED-UP VR OnFoot: invalid configuration or bridge unavailable; disabled.\n");}
+  }catch(...){bridge_.reset();log_.write("invalid configuration or bridge unavailable");OutputDebugStringW(L"ED-UP VR: invalid configuration or bridge unavailable; disabled.\n");}
  }
- void suspend(){clearHands();mode_=false;f10WasDown_=true;core_.neutralize();if(bridge_)bridge_->stop();}
- void frame(bool eligible,bool focused,XrSpace base,XrTime t,XrSpace view){
+ void suspend(){clearHands();if(requireF10_)mode_=false;f10WasDown_=true;play_=PlayMode::None;core_.neutralize();if(bridge_)bridge_->stop();}
+ void frame(unsigned play,bool focused,XrSpace base,XrTime t,XrSpace view){
   if(!bridge_||!session_.attached)return;
-  if(!eligible||!focused||!foregroundGame()){suspend();return;}
+  const auto mode=static_cast<PlayMode>(play);
+  if(mode==PlayMode::None||!focused||!foregroundGame()){log_.status("controllers idle: waiting for gameplay context, XR focus and game window");suspend();return;}
   const bool down=(GetAsyncKeyState(VK_F10)&0x8000)!=0;
-  if(down&&!f10WasDown_){menuReceipt_={};mode_=!mode_;core_.neutralize();bridge_->submit(Sample{});}
+  if(down&&!f10WasDown_){menuReceipt_={};mode_=!mode_;core_.neutralize();bridge_->submit(Sample{});log_.write(mode_?"controllers armed by F10":"controllers disarmed by F10");}
   f10WasDown_=down;
   if(!mode_){clearHands();return;}
-  if(core_.poll(true,base,t)!=XR_SUCCESS){suspend();return;}
+  if(core_.poll(true,base,t)!=XR_SUCCESS){log_.write("OpenXR poll failed");suspend();return;}
   auto sample=fromCore(core_,true,true);sample.renderedRadialSector=menuReceipt_.consume(t,GetTickCount64());XrPosef head{};
   if(needsHead_&&core_.locateHead(view,base,t,head)){sample.head=convert(head);sample.headTracked=true;}
+  char left[128]{},right[128]{};core_.profilePath(0,left,128);core_.profilePath(1,right,128);
+  char line[384]{};std::snprintf(line,sizeof(line),"mode=%s left=%s right=%s ready=%u/%u tracked=%u/%u mask=%u/%u",playModeName(mode),left[0]?left:"none",right[0]?right:"none",unsigned(core_.hands()[0].ready),unsigned(core_.hands()[1].ready),unsigned(core_.hands()[0].tracked),unsigned(core_.hands()[1].tracked),core_.hands()[0].activeMask,core_.hands()[1].activeMask);log_.status(line);
+  if(play_!=mode){bridge_->stop();play_=mode;log_.write(playModeName(mode));}
   InteractionReport report{};
+  if(mode!=PlayMode::OnFoot){bridge_->submitVehicle(mode,sample);return;}
   if(labEnabled_){
    // Exclusive sandbox: no game keyboard/mouse events during object interaction.
    bridge_->stop();

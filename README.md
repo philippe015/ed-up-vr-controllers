@@ -6,6 +6,18 @@
 
 **Français** | [English — Full installation and user guide](README.en.md)
 
+## Installation et test Quest 3 (français)
+
+1. Fermer Elite Dangerous, Steam et le logiciel VR.
+2. Télécharger l’installateur Windows produit par la CI de cette branche : artefact `ED-UP-VR-Full-Setup-v0.9.20-preview-x64` sur la page Actions de la pull request, fichier `ED-UP-VR-Full-Setup-v0.9.20-preview-x64.exe`.
+3. Extraire si besoin, puis lancer l’installateur. Choisir le dossier qui contient `EliteDangerous64.exe`. Aucune variable d’environnement n’est nécessaire.
+4. Dans Meta Quest Link ou Air Link, vérifier que le runtime OpenXR actif est Meta. Pour SteamVR, activer SteamVR comme runtime OpenXR, puis brancher le Quest par Link/Air Link.
+5. Lancer Elite en VR. Cliquer une fois dans la fenêtre du jeu pour lui donner le focus.
+6. Entrer dans le jeu. Les manettes s’arment toutes seules dès que les deux Touch sont au repos. F10 coupe ou réarme les commandes.
+7. Tester dans cet ordre : menu (stick droit = souris, A ou gâchette droite = clic, B = Échap), vaisseau (stick gauche gaz/lacet, stick droit tangage/roulis, gâchette droite tir, A train), SRV (stick gauche conduite, A thrusters, B frein), puis à pied (stick gauche marche, stick droit regard, A interaction).
+8. Les commandes envoient les touches clavier/souris par défaut d’Elite sur les positions physiques WASD. Si le jeu ne réagit pas, aligner Options > Commandes sur ces touches, ou modifier `edup-vr-tools.ini`.
+9. Journal : `%LOCALAPPDATA%\EDUP-VR\edup-vr-controllers.log`. Envoyer ce fichier si les manettes ne répondent toujours pas. Il indique le mode (menu, vaisseau, SRV, à pied), le profil OpenXR détecté et si les actions sont actives.
+
 ## Correctif manettes — détection, suivi et commandes
 
 Les manettes pouvaient rester muettes pour plusieurs raisons combinées : le profil Quest 3 OpenXR 1.1 s’appelle `/interaction_profiles/meta/touch_plus_controller` alors que le module ne suggérait que l’ancien chemin `touch_controller_plus` ; les boutons étaient bloqués dès que la pose n’était pas marquée TRACKED ; seuls Touch, Index et Simple étaient déclarés ; le module exigeait `EDUP_VR_ONFOOT=1` même avec un INI présent. Le lanceur Quest lisait SteamVR en overlay, souvent inactif quand Elite a le focus, et générait un profil WASD inadapté à un clavier AZERTY.
