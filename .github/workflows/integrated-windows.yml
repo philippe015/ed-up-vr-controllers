@@ -4,7 +4,7 @@ on:
     branches: [main, feature/onfoot-vr-enhanced]
     paths: ['.github/workflows/integrated-windows.yml', 'vr-controllers/**', 'appliquer-integration.py']
   pull_request:
-    branches: [main]
+    branches: [main, feature/onfoot-vr-enhanced]
     paths: ['.github/workflows/integrated-windows.yml', 'vr-controllers/**', 'appliquer-integration.py']
   workflow_dispatch:
 permissions:

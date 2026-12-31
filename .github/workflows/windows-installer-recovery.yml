@@ -4,7 +4,7 @@ on:
     branches: [feature/onfoot-vr-enhanced]
     paths: ['vr-controllers/installer/**', '.github/workflows/windows-installer-recovery.yml']
   pull_request:
-    branches: [main]
+    branches: [main, feature/onfoot-vr-enhanced]
     paths: ['vr-controllers/installer/**', '.github/workflows/windows-installer-recovery.yml']
   workflow_dispatch:
 permissions:
