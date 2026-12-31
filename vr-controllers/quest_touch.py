@@ -16,9 +16,15 @@ class TouchSource(q.SteamVRSource):
         self.vr=vr;self.initialized=False;self.overlay=None;self.active=False
         self.handles={};self.error='';self.cache={};self.diagnostic='';self.route=None
         try:
-            self.system=vr.init(vr.VRApplication_Overlay);self.initialized=True
-            self.apps=vr.VRApplications();self.overlays=vr.VROverlay()
-            self.overlay=self.overlays.createOverlay('io.philippe015.questtouch.v21','Quest 3 Odyssey Touch')
+            # Background apps can read controllers while Elite owns the scene.
+            try:self.system=vr.init(vr.VRApplication_Background)
+            except Exception:self.system=vr.init(vr.VRApplication_Overlay)
+            self.initialized=True
+            self.apps=vr.VRApplications();self.overlays=None;self.overlay=None
+            try:
+                self.overlays=vr.VROverlay()
+                self.overlay=self.overlays.createOverlay('io.philippe015.questtouch.v22','Quest 3 Odyssey Touch')
+            except Exception as e:self.error=type(e).__name__
             try:
                 self.input=vr.VRInput()
                 self.input.setActionManifestPath(str(q.ASSET_DIR/'actions.json'))

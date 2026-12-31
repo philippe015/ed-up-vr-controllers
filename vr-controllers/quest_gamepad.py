@@ -215,7 +215,9 @@ class SteamVRSource:
         except BaseException:
             self.close();raise
     def scene(self):return int(self.apps.getCurrentSceneProcessId())
-    def dashboard(self):return bool(self.overlays.isDashboardVisible())
+    def dashboard(self):
+        try:return bool(self.overlays and self.overlays.isDashboardVisible())
+        except Exception:return False
     def controller_types(self):
         names=[]
         for role in (self.vr.TrackedControllerRole_LeftHand,self.vr.TrackedControllerRole_RightHand):

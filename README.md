@@ -6,6 +6,12 @@
 
 **Français** | [English — Full installation and user guide](README.en.md)
 
+## Correctif manettes — détection, suivi et commandes
+
+Les manettes pouvaient rester muettes pour plusieurs raisons combinées : le profil Quest 3 OpenXR 1.1 s’appelle `/interaction_profiles/meta/touch_plus_controller` alors que le module ne suggérait que l’ancien chemin `touch_controller_plus` ; les boutons étaient bloqués dès que la pose n’était pas marquée TRACKED ; seuls Touch, Index et Simple étaient déclarés ; le module exigeait `EDUP_VR_ONFOOT=1` même avec un INI présent. Le lanceur Quest lisait SteamVR en overlay, souvent inactif quand Elite a le focus, et générait un profil WASD inadapté à un clavier AZERTY.
+
+Cette révision suggère les profils Quest/Touch (y compris les deux noms Touch Plus), Index, Reverb/WMR, Vive, Cosmos, Focus 3 et Pico ; accepte une pose valide même si le suivi vient d’être perdu ; laisse les boutons, gâchettes, grips et sticks agir sans exiger une pose 6DoF parfaite ; active le module via `[Core] Enabled=1` dans `edup-vr-tools.ini` ; et corrige le lanceur Quest (application SteamVR d’arrière-plan, profil AZERTY/QWERTY). F10 reste obligatoire à pied. Les essais sur PC Windows + casque réel restent nécessaires.
+
 ## v0.9.20-preview — Compatibilité et stabilité
 
 Les sources v0.9.20 se trouvent sur la [branche de développement](https://github.com/philippe015/ed-up-vr-controllers/tree/feature/onfoot-vr-enhanced). Base ciblée : ED-UP officiel v0.25.2 / Elite Dangerous build 337764. Mise à jour de la compilation, correction du rattachement de session OpenXR et contrôle de compatibilité avant installation. Tests portables Windows/Linux, installateur de diagnostic et récupération sur dossiers fictifs : réussis. Compilation intégrée v0.9.20 [en cours](https://github.com/philippe015/ed-up-vr-controllers/actions/runs/52309450343) ; essais casque en attente. Les preuves de compilation intégrée précédentes utilisaient une ancienne base. Manjaro/Proton/WiVRn non validé. [Suivi du développement](https://github.com/philippe015/ed-up-vr-controllers/pull/1).
@@ -198,13 +204,20 @@ Activer TwoHandEnabled=1 et Enabled=1. Depuis le neutre, maintenir le grip domin
 
 ## 7. Activer et désactiver le module
 
-Dans PowerShell, avant de lancer le jeu via son lanceur habituel :
+Copier `edup-vr-tools.ini` à côté de `EliteDangerous64.exe` avec :
+
+```ini
+[Core]
+Enabled=1
+```
+
+Ou, dans PowerShell, avant de lancer le jeu via son lanceur habituel :
 
 ```powershell
 $env:EDUP_VR_ONFOOT = '1'
 ```
 
-La variable doit être héritée par le véritable processus du jeu : fermer complètement le lanceur/Steam avant de le relancer depuis le même environnement, si nécessaire. Ne pas lancer directement l'exécutable en contournant le lanceur ou l'authentification. Le fichier INI règle les options visuelles ; les variables historiques EDUP_VR_HANDS, EDUP_VR_OVERLAY, EDUP_VR_LASER et EDUP_VR_HAPTICS, lorsqu'elles valent 0 ou 1, priment dessus.
+`EDUP_VR_ONFOOT=0` désactive le module même si l’INI vaut 1. La variable doit être héritée par le véritable processus du jeu : fermer complètement le lanceur/Steam avant de le relancer depuis le même environnement, si nécessaire. Ne pas lancer directement l'exécutable en contournant le lanceur ou l'authentification. Le fichier INI règle les options visuelles ; les variables historiques EDUP_VR_HANDS, EDUP_VR_OVERLAY, EDUP_VR_LASER et EDUP_VR_HAPTICS, lorsqu'elles valent 0 ou 1, priment dessus.
 
 Une fois à pied, jeu au premier plan et manettes au neutre, appuyer sur **F10** au clavier. F10 désactive aussi le mode. Après une perte de focus ou de contexte, réactiver volontairement si nécessaire. Le mode n'est pas prévu pour piloter un vaisseau ou SRV.
 
@@ -252,7 +265,7 @@ Fermer jeu et lanceur. Retirer EDUP_VR_ONFOOT de leur environnement, restaurer l
 
 | Symptôme | Vérification |
 |---|---|
-| Aucune commande | Runtime, deux manettes suivies, contexte à pied, focus, F10, héritage de la variable, bindings |
+| Aucune commande | Runtime OpenXR, `[Core] Enabled=1` ou `EDUP_VR_ONFOOT=1`, deux manettes au repos, contexte à pied, focus, F10, bindings du jeu |
 | Outil incorrect | Codes physiques, doublons et liaisons en jeu ; retour au neutre |
 | Caméra instable | Désactiver MotionAim / TwoHandEnabled / SnapMode ; diminuer sensibilité |
 | Visualiseur vide | Hands=1, PID correct, session XR ouverte, jeu au premier plan, version du visualiseur |
@@ -276,6 +289,17 @@ git -C upstream diff
 ```
 
 Compiler d'abord le module et exécuter CTest, puis installer les dépendances hash-pinnées et SDKs selon la [documentation upstream à la révision épinglée](https://github.com/characterecho-sean/ed-unofficial-patch/blob/40dd89d4fff007aeb9a28cf992b980acab7fe0a2/docs/building.md).
+
+Tests portables sans casque (Linux ou Windows) :
+
+```powershell
+cmake -S contribution/vr-controllers -B build-vr-policy -DEDUP_POLICY_ONLY=ON
+cmake --build build-vr-policy --config Release
+ctest --test-dir build-vr-policy -C Release --output-on-failure
+python contribution/vr-controllers/tests/quest_auto_test.py
+python contribution/vr-controllers/tests/quest_profile_test.py
+```
+
 
 ```powershell
 cmake -S contribution/vr-controllers -B build-vr -A x64 "-DOPENXR_INCLUDE_DIR=$PWD/upstream/third_party/openxr/include"

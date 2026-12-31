@@ -3,12 +3,26 @@ from pathlib import Path
 import os,subprocess,tempfile,xml.etree.ElementTree as ET
 from control_center import steam_roots,discover_game_folders
 NAME='Quest 3 Odyssey'
-KEYS={'ForwardButton':'W','BackwardButton':'S','StrafeLeftButton':'A','StrafeRightButton':'D',
-      'JumpButton':'Space','PrimaryInteractButton':'E','CrouchButton':'C','SprintButton':'LeftShift',
-      'ReloadButton':'R','PrimaryFireButton':'Mouse_1','ZoomButton':'Mouse_2',
-      'SwitchWeapon':'Q','ToggleFlashlightButton':'T','SecondaryInteractButton':'F'}
 TOOLS={'SwitchToRechargeTool':'3','SwitchToCompAnalyser':'4','SwitchToSuitTool':'5','ToggleShieldsButton':'H'}
-KEYS.update(TOOLS)
+COMMON={'JumpButton':'Space','PrimaryInteractButton':'E','CrouchButton':'C','SprintButton':'LeftShift',
+        'ReloadButton':'R','PrimaryFireButton':'Mouse_1','ZoomButton':'Mouse_2',
+        'ToggleFlashlightButton':'T','SecondaryInteractButton':'F'}
+LAYOUTS={
+ 'qwerty':{'ForwardButton':'W','BackwardButton':'S','StrafeLeftButton':'A','StrafeRightButton':'D','SwitchWeapon':'Q'},
+ 'azerty':{'ForwardButton':'Z','BackwardButton':'S','StrafeLeftButton':'Q','StrafeRightButton':'D','SwitchWeapon':'A'},
+}
+def detect_layout():
+    if os.name=='nt':
+        try:
+            import ctypes
+            lang=ctypes.windll.user32.GetKeyboardLayout(0)&0xFFFF
+            if lang in (0x040C,0x080C,0x0C0C,0x100C,0x140C,0x180C):return 'azerty'
+        except Exception:pass
+    return 'qwerty'
+def keys_for(layout=None):
+    layout=layout or detect_layout()
+    keys=dict(COMMON);keys.update(LAYOUTS.get(layout,LAYOUTS['qwerty']));keys.update(TOOLS);return keys
+KEYS=keys_for('qwerty')
 def directory():
     return Path(os.environ['LOCALAPPDATA'])/'Frontier Developments/Elite Dangerous/Options/Bindings'
 def closed():
@@ -29,7 +43,8 @@ def selection(folder):
 def replace_foot(raw,lines,name):
     old=lines[3].rstrip('\r\n')
     return raw[:len(raw)-len(lines[3].encode())]+name.encode()+lines[3][len(old):].encode()
-def build(root):
+def build(root,layout=None):
+    keys=keys_for(layout)
     if root.tag!='Root' or root.get('MajorVersion')!='4':raise ValueError('version')
     root.set('PresetName',NAME)
     for node in list(root.iter()):
@@ -47,9 +62,9 @@ def build(root):
         for slot in node:
             if slot.tag not in ('Primary','Secondary'):continue
             key=slot.get('Key','')
-            if (slot.get('Device')=='Keyboard' and key.removeprefix('Key_') in KEYS.values()) or (slot.get('Device')=='Mouse' and key in KEYS.values()):
+            if (slot.get('Device')=='Keyboard' and key.removeprefix('Key_') in keys.values()) or (slot.get('Device')=='Mouse' and key in keys.values()):
                 slot.clear();slot.attrib.update(Device='{NoDevice}',Key='')
-    for action,key in KEYS.items():
+    for action,key in keys.items():
         node=root.find('Humanoid'+action)
         if node is None:
             if action in TOOLS:continue
@@ -61,11 +76,12 @@ def build(root):
         slot.attrib.update(Device='Mouse' if key.startswith('Mouse') else 'Keyboard',Key=key if key.startswith('Mouse') else 'Key_'+key)
         if node.find('ToggleOn') is not None:node.find('ToggleOn').set('Value','0')
     return ET.tostring(root,encoding='utf-8',xml_declaration=True)
-def verify(path):
+def verify(path,layout=None):
+    keys=keys_for(layout)
     root=ET.parse(path).getroot()
     if root.get('PresetName')!=NAME:raise ValueError('PresetName')
     count=0
-    for action,key in KEYS.items():
+    for action,key in keys.items():
         node=root.find('Humanoid'+action)
         if node is None and action in TOOLS:continue
         slot=root.find('Humanoid'+action+'/Primary')
@@ -94,7 +110,7 @@ def install(folder,games):
             root=ET.parse(src).getroot()
             minor=root.get('MinorVersion','0')
             if not minor.isdigit():continue
-            data=build(root);break
+            data=build(root,detect_layout());break
         except (ValueError,ET.ParseError,OSError):continue
     else:raise RuntimeError('Aucun profil Odyssey compatible. Enregistrez vos commandes à pied dans Elite puis quittez. / Save on-foot controls first.')
     target=folder/(NAME+'.4.'+minor+'.binds')
@@ -112,7 +128,7 @@ def install(folder,games):
         if not save.exists():atomic(save,old)
         if save.read_bytes()!=old:raise RuntimeError('Sauvegarde non vérifiée / Backup failed')
     if not target.exists() or target.read_bytes()!=data:atomic(target,data)
-    count=verify(target)
+    count=verify(target,detect_layout())
     if previous!=NAME:atomic(file,replace_foot(raw,lines,NAME))
     if selection(folder)[2][3].strip()!=NAME:raise RuntimeError('Sélection du profil non confirmée')
     return count

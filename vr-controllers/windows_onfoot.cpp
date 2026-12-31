@@ -60,6 +60,9 @@ Settings loadAimSettings(const wchar_t* path){
  s.toolLayer=readNumber(path,L"Movement",L"ToolLayer",L"1",1)!=0;
  return s;
 }
+bool loadCoreEnabled(const wchar_t* path){
+ try{return readNumber(path,L"Core",L"Enabled",L"0",1)!=0;}catch(...){return false;}
+}
 VisualSettings loadVisualSettings(const wchar_t* path){
  VisualSettings v;
  auto flag=[&](const wchar_t* key,const wchar_t* env){wchar_t e[4]{};auto n=GetEnvironmentVariableW(env,e,4);if(n==1&&(e[0]==L'0'||e[0]==L'1'))return e[0]==L'1';return readNumber(path,L"Visual",key,L"0",1)!=0;};

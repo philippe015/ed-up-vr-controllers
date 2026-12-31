@@ -36,17 +36,30 @@ class HostOnFoot {
  InputCore core_;std::unique_ptr<WindowsBridge> bridge_;SessionAttachment<XrInstance> session_;bool mode_=false,f10WasDown_=true;
  static bool foregroundGame(){DWORD pid=0;auto w=GetForegroundWindow();if(!w)return false;GetWindowThreadProcessId(w,&pid);return pid==GetCurrentProcessId();}
 public:
- static bool requested(){wchar_t v[4]{};return GetEnvironmentVariableW(L"EDUP_VR_ONFOOT",v,4)==1&&v[0]==L'1';}
+ static bool requested(){
+  wchar_t v[8]{};const DWORD n=GetEnvironmentVariableW(L"EDUP_VR_ONFOOT",v,8);
+  if(n==1&&v[0]==L'1')return true;
+  if(n==1&&v[0]==L'0')return false;
+  wchar_t exe[32768]{};const DWORD len=GetModuleFileNameW(nullptr,exe,32768);
+  if(!len||len>=32768)return false;
+  std::wstring path(exe,len);const auto sep=path.find_last_of(L"\\/");
+  if(sep==std::wstring::npos)return false;
+  path.resize(sep+1);path+=L"edup-vr-tools.ini";
+  return loadCoreEnabled(path.c_str());
+ }
  void attach(XrInstance instance,PFN_xrGetInstanceProcAddr get,XrSession session,bool plus){
   const auto plan=session_.plan(requested(),instance,session!=XR_NULL_HANDLE);
   if(plan==AttachPlan::Reject)return;
   if(plan==AttachPlan::Initialize){
-   if(core_.initialize(instance,get,plus)!=XR_SUCCESS)return;
+   const auto initialized=core_.initialize(instance,get,plus);
+   if(initialized!=XR_SUCCESS){OutputDebugStringW(L"ED-UP VR OnFoot: OpenXR action initialization failed; controllers disabled.\n");return;}
    session_.initialized(instance);
   }
   suspend();
-  if(core_.attach(session)!=XR_SUCCESS)return;
+  const auto attached=core_.attach(session);
+  if(attached!=XR_SUCCESS){OutputDebugStringW(L"ED-UP VR OnFoot: OpenXR action attach failed; controllers disabled.\n");return;}
   session_.sessionAttached();
+  OutputDebugStringW(L"ED-UP VR OnFoot: action set attached. Press F10 on foot after both controllers are idle.\n");
   try{
    wchar_t exe[32768]{};const DWORD n=GetModuleFileNameW(nullptr,exe,32768);
    if(!n||n>=32768)throw std::runtime_error("game path unavailable");

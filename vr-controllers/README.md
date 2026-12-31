@@ -1,3 +1,7 @@
+## Controller input fix
+
+OpenXR now suggests both Meta Touch Plus profile names (`touch_plus_controller` and `touch_controller_plus`) plus Touch, Index, HP/WMR, Vive, Cosmos, Focus 3 and Pico. Button, trigger, grip and stick state no longer require TRACKED pose bits. `[Core] Enabled=1` in `edup-vr-tools.ini` starts the module; `EDUP_VR_ONFOOT=0` still disables it. F10 remains required on foot. Hardware validation on Windows + headset is still pending.
+
 ## Quest 3 → Xbox virtual gamepad (experimental Windows/Linux alternative)
 
 New optional **Quest 3 → Xbox** mode in the Control Center on Windows and Linux. It maps
